@@ -8,6 +8,7 @@ import {
 import { rnd, clamp } from '../utils.js';
 import { templates, PLAYER_PREFERENCE } from '../ModelLibrary.js';
 import { S, mult } from './GameState.js';
+import { targetSpeed, stepSpeed, stepSteer } from './VehiclePhysics.js';
 
 export function createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager }) {
   const { scene, camera, sun, headlight } = engine;
@@ -124,7 +125,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     store.clear(); env.clearScenery(); sea.clearSea(); particles.clearConfetti();
     winT = 0; winWave = 0; railCd = 0; S.perfWarm = 0;
     Object.assign(S, {
-      px: 0, pz: 0, vx: 0, speed: BASE_SPEED, time: 0,
+      px: 0, pz: 0, vx: 0, steerIn: 0, speed: BASE_SPEED, time: 0,
       maxHearts: level.maxHealth, hearts: level.maxHealth,
       coins: 0, invuln: 0, boost: 0, magnet: 0, slow: 0, spawnZ: FIRST_OBSTACLE_Z,
       score: 0, combo: 0, comboT: 0, closeCalls: 0, shake: 0
@@ -197,15 +198,16 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
       S.invuln = Math.max(0, S.invuln - dt); S.boost = Math.max(0, S.boost - dt);
       S.magnet = Math.max(0, S.magnet - dt); S.slow = Math.max(0, S.slow - dt);
       if (S.combo > 0) { S.comboT -= dt; if (S.comboT <= 0) { S.combo = 0; hud.updateCombo(); } }
-      let target = BASE_SPEED + (MAX_SPEED - BASE_SPEED) * clamp(S.pz / L, 0, 1);
-      if (S.boost > 0) target += BOOST_ADD;
-      if (S.slow > 0) target *= 0.55;
-      S.speed += (target - S.speed) * (1 - Math.exp(-4 * dt));
-      const steerK = 9 - 6 * W.rain;                                        // rain: slow response + long slide
-      S.vx += (-dir * STEER_SPEED - S.vx) * (1 - Math.exp(-steerK * dt));   // screen-right = world -X
+      // auto-cruise follows the level ramp; W/Up = throttle, S/Down = brake (VehiclePhysics.js)
+      const throttle = input.getThrottle(), brake = input.getBrake();
+      const cruise = BASE_SPEED + (MAX_SPEED - BASE_SPEED) * clamp(S.pz / L, 0, 1);
+      const tgt = targetSpeed({ cruise, throttle, brake, boost: S.boost > 0 ? BOOST_ADD : 0, slowMul: S.slow > 0 ? 0.55 : 1 });
+      S.speed = stepSpeed(S.speed, tgt, dt, { throttle, brake, forced: S.slow > 0 });
+      const st = stepSteer(S.steerIn, S.vx, dir, S.speed, dt, { steerSpeed: STEER_SPEED, rain: W.rain });   // screen-right = world -X
+      S.steerIn = st.input; S.vx = st.vx;
       S.score += S.speed * dt * 0.4 * mult();
-    } else if (S.state === 'menu') { S.speed = 0; S.vx = 0; }
-    else { S.speed *= Math.exp(-2.5 * dt); S.vx *= Math.exp(-6 * dt); }
+    } else if (S.state === 'menu') { S.speed = 0; S.vx = 0; S.steerIn = 0; }
+    else { S.speed *= Math.exp(-2.5 * dt); S.vx *= Math.exp(-6 * dt); S.steerIn *= Math.exp(-6 * dt); }
 
     railCd = Math.max(0, railCd - dt);
     const onBridge = levelManager.onBridge(S.pz), lim = onBridge ? RAIL_LIMIT : MAX_X;

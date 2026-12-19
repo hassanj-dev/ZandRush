@@ -76,3 +76,4 @@ for zipname, (prefix, names) in MODELS.items():
 
 print("Done. models/: %d files" % len(os.listdir(os.path.join(OUT, "models"))))
 print("NOTE: car models (hatchback-sports, race, delivery, van, sedan, taxi, suv, cone) must already be in models/.")
+

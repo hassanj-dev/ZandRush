@@ -5,7 +5,7 @@ export const S = {
   state: 'menu',            // 'menu' | 'play' | 'over' | 'win'
   loaded: false,
   levelId: 1,               // mission that the next start() will play
-  px: 0, pz: 0, vx: 0, speed: 0, time: 0,
+  px: 0, pz: 0, vx: 0, steerIn: 0, speed: 0, time: 0,
   hearts: MAX_HEARTS, maxHearts: MAX_HEARTS, coins: 0,
   invuln: 0, boost: 0, magnet: 0,
   slow: 0,                  // post-hit slowdown (renamed in Phase 7 before Slow Motion exists)
