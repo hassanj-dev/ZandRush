@@ -158,3 +158,40 @@ html, body {
   position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; padding: 24px; text-align: center;
   background: #5a1111; color: #fff; font-size: 22px;
 }
+
+/* ---------- Phase 5B: nitro meter, status tags, action buttons (appended to style.css) ---------- */
+#nitroBar {
+  position: fixed; left: calc(env(safe-area-inset-left, 0px) + 12px); bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  display: flex; align-items: center; gap: 8px; pointer-events: none; font-size: 14px; text-shadow: 0 2px 0 rgba(0,0,0,.35);
+}
+#nitroBar .track { width: clamp(110px, 26vw, 200px); height: 16px; background: #1d3453; border: 3px solid #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 3px 0 rgba(0,0,0,.28); }
+#nitroFill { height: 100%; width: 0; background: linear-gradient(90deg, #ff7a1a, #ffd23f); transition: width .08s linear; }
+#nitroBar.low #nitroFill { background: #ee5a5a; }
+
+#statusTags {
+  position: fixed; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; pointer-events: none;
+  top: calc(env(safe-area-inset-top, 0px) + 112px);
+}
+#statusTags span {
+  display: none; font-size: clamp(12px, 3vw, 16px); padding: 1px 12px; border: 3px solid #fff; border-radius: 14px;
+  text-shadow: 0 2px 0 rgba(0,0,0,.3);
+}
+#statusTags span.show { display: inline-block; }
+#wetTag { background: rgba(26, 138, 196, .85); animation: wetPulse 1s infinite alternate; }
+#driftTag { background: rgba(255, 135, 62, .9); }
+@keyframes wetPulse { from { opacity: .7; } to { opacity: 1; } }
+
+#actions {
+  display: none; position: fixed; left: 0; right: 0; justify-content: space-between; align-items: flex-end; pointer-events: none;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 150px);
+  padding: 0 calc(env(safe-area-inset-right, 0px) + 18px) 0 calc(env(safe-area-inset-left, 0px) + 18px);
+}
+#actions.enabled.show { display: flex; }
+#actions .col { display: flex; flex-direction: column; gap: 10px; }
+#actions .act {
+  pointer-events: auto; touch-action: none; font: inherit; font-size: 13px; color: #fff; width: 66px; height: 54px; border-radius: 16px;
+  background: linear-gradient(rgba(43,74,115,.8), rgba(29,52,83,.8)); border: 3px solid rgba(255,255,255,.9); border-bottom-width: 6px;
+  text-shadow: 0 2px 0 rgba(0,0,0,.3);
+}
+#actions .act.on { background: linear-gradient(var(--yellow), var(--yellow-d)); transform: translateY(3px); border-bottom-width: 3px; }
+

@@ -40,6 +40,7 @@ export const SEA_SPECS = Object.assign({
   'wc_buoy': { height: 1.4, noShadow: true },
   'wc_buoy-flag': { height: 2.3, noShadow: true },
   'wc_gate-finish': { width: 15.6, spanX: true },
+  'wc_ramp': { width: 3.0 },                       // optional: RampManager falls back to a generated wedge
   // bridge tiles are stretched to the deck width / tile length and hung under the road (top at y = -0.05)
   'castle_bridge-straight': { fit: { w: 14.6, l: BAND / 3, maxH: 3.2, top: -0.05 }, orient: true },
   'castle_bridge-straight-pillar': { fit: { w: 14.6, l: BAND / 3, maxH: 10, top: -0.05 }, orient: true }

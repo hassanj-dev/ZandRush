@@ -1,5 +1,5 @@
 // GameState.js - shared mutable run state. Leaf module: imports only config.
-import { MAX_HEARTS, FIRST_OBSTACLE_Z } from '../config/GameConfig.js';
+import { MAX_HEARTS, FIRST_OBSTACLE_Z, PLAYER_HW, PLAYER_HD } from '../config/GameConfig.js';
 
 export const S = {
   state: 'menu',            // 'menu' | 'play' | 'over' | 'win'
@@ -7,7 +7,14 @@ export const S = {
   levelId: 1,               // mission that the next start() will play
   px: 0, pz: 0, vx: 0, steerIn: 0, speed: 0, time: 0,
   hearts: MAX_HEARTS, maxHearts: MAX_HEARTS, coins: 0,
-  invuln: 0, boost: 0, magnet: 0,
+  invuln: 0,
+  boost: 0,                 // seconds of nitro boost left (pickup timer or held-key keep-alive)
+  nitro: 0,                 // nitro meter 0..100 (VehiclePhysics NITRO.max)
+  magnet: 0,
+  drifting: false, driftRun: 0, driftTotal: 0,   // handbrake slide: current run (m) and run total (m)
+  hw: PLAYER_HW, hd: PLAYER_HD,   // hitbox half width / half depth of the active vehicle (set when the model is built)
+  py: 0, vy: 0, grounded: true, slope: 0, airT: 0,   // vertical axis (ramps, jumps)
+  pitch: 0, pitchV: 0, roll: 0, rollV: 0, susp: 0, suspV: 0,   // visual suspension springs
   slow: 0,                  // post-hit slowdown (renamed in Phase 7 before Slow Motion exists)
   spawnZ: FIRST_OBSTACLE_Z,
   score: 0, combo: 0, comboT: 0, closeCalls: 0, shake: 0,

@@ -3,10 +3,22 @@ import { SPAWN_AHEAD, MAX_HEARTS } from '../config/GameConfig.js';
 import { rnd, clamp, shuffle, laneX } from '../utils.js';
 import { S } from '../game/GameState.js';
 import { patternThresholds, rampFactor, multiLaneChance, spawnGap } from './worldMath.js';
+import { rampChance, rampBarricadeZ, rampCoinsZ } from './rampLogic.js';
 
-export function createSpawner({ obstacles, traffic, powerups, levelManager }) {
+export function createSpawner({ obstacles, traffic, powerups, ramps, levelManager }) {
+  // Ramp, a barricade to jump, coins after the landing. Returns how far past z the pattern reaches.
+  function spawnRamp(z) {
+    const x = laneX(Math.floor(rnd(0, 4))), r = ramps.addRamp(x, z + 3);
+    obstacles.addBarricade(x, rampBarricadeZ(r.z, r.hd));
+    const cz = rampCoinsZ(r.z, r.hd);
+    for (let i = 0; i < 4; i++) powerups.addCoin(x, cz + i * 2.4);
+    return cz + 4 * 2.4 - z;
+  }
+
+  // returns extra metres to leave free after this pattern (0 for ordinary patterns)
   function spawnPattern(z, ramp) {
     const level = levelManager.active, bridge = levelManager.onBridge(z);
+    if (Math.random() < rampChance(level, ramp, bridge, z)) return spawnRamp(z);
     const th = patternThresholds(level, bridge), r = Math.random();
     if (r < th[0]) {
       powerups.spawnCoinLine(z);
@@ -24,6 +36,7 @@ export function createSpawner({ obstacles, traffic, powerups, levelManager }) {
       else if (S.hearts < (S.maxHearts || MAX_HEARTS)) powerups.addRepair(x, z);
       else powerups.addNitro(x, z);
     }
+    return 0;
   }
 
   function update() {
@@ -31,8 +44,8 @@ export function createSpawner({ obstacles, traffic, powerups, levelManager }) {
     if (!level) return;
     const L = level.length, ramp = rampFactor(level, clamp(S.pz / L, 0, 1));
     while (S.spawnZ < S.pz + SPAWN_AHEAD && S.spawnZ < L - 50) {
-      spawnPattern(S.spawnZ, ramp);
-      S.spawnZ += spawnGap(ramp, levelManager.onBridge(S.spawnZ), Math.random());
+      const extra = spawnPattern(S.spawnZ, ramp);
+      S.spawnZ += spawnGap(ramp, levelManager.onBridge(S.spawnZ), Math.random()) + extra;
     }
   }
 

@@ -11,6 +11,7 @@ import { createEnvironment } from './world/EnvironmentManager.js';
 import { createSea } from './world/SeaSystem.js';
 import { createPowerUps } from './world/PowerUpManager.js';
 import { createObstacles } from './world/ObstacleManager.js';
+import { createRamps } from './world/RampManager.js';
 import { createTraffic } from './world/TrafficManager.js';
 import { createSpawner } from './world/Spawner.js';
 import { createWeather } from './world/WeatherSystem.js';
@@ -19,6 +20,11 @@ import { createInput } from './InputManager.js';
 import { createHUD } from './ui/HUD.js';
 import { createGame } from './game/GameManager.js';
 import { createGameLoop } from './game/GameLoop.js';
+import { createSaveSystem } from './systems/SaveSystem.js'; /*6C*/
+import { createProgress } from './campaign/ProgressManager.js';
+import { createRewards } from './campaign/RewardManager.js';
+import { createVehicleStore } from './systems/VehicleStore.js';
+import { createVehicleManager } from './game/VehicleManager.js';
 
 function bootGuard() {
   if (location.protocol === 'file:') {
@@ -49,14 +55,23 @@ function boot() {
   const store = createEntityStore(engine.scene);
   const powerups = createPowerUps({ store, renderer: engine.renderer });
   const obstacles = createObstacles({ store, renderer: engine.renderer });
+  const ramps = createRamps({ store, renderer: engine.renderer });
   const traffic = createTraffic({ store });
-  const spawner = createSpawner({ obstacles, traffic, powerups, levelManager });
+  const spawner = createSpawner({ obstacles, traffic, powerups, ramps, levelManager });
   const weather = createWeather({ engine, env, sea, hud, levelManager });
   const particles = createParticles(engine);
+  let storage;                                                // save + vehicles (Phase 6). Blocked localStorage falls back to memory.
+  try { storage = window.localStorage; storage.getItem('desertDeliverySave'); }
+  catch (e) { const m = {}; storage = { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; }
+  const saveSys = createSaveSystem(storage); saveSys.load();
+  const progress = createProgress({ saveSys, levels: LEVELS });
+  const rewards = createRewards({ saveSys, progress });
+  const vstore = createVehicleStore({ saveSys, rewards, progress });
+  const vehicles = createVehicleManager({ engine, store: vstore, state: S });
 
   let game;                                                   // input needs game.start, game needs input
   const input = createInput({ onStart: () => game.start() });
-  game = createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager });
+  game = createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles });
   const loop = createGameLoop({ engine, game, hud });
 
   $('playBtn').addEventListener('click', () => game.start());
@@ -75,10 +90,15 @@ function boot() {
   if (/[?&]debug/.test(location.search)) {
     window.__dbg = {
       god() { S.hearts = 99; hud.updateHearts(); },
+      car(id) { const c = vehicles.equip(id); return { id: c.id, hitbox: [+c.hw.toFixed(2), +c.hd.toFixed(2)], tuning: vehicles.tuning }; },   // dev: ignores ownership
+      coins(n) { rewards.earn(n); return rewards.wallet; },
+      buy: id => vstore.buy(id), select: id => { const r = vstore.select(id); if (r.ok) vehicles.equipSelected(); return r; },
+      paint: hex => vehicles.setPaint(hex), wheels: id => vehicles.setWheels(id), trail: id => vehicles.setTrail(id),
       warp(z) { store.clear(); env.warpScenery(z); S.pz = z; S.spawnZ = z + FIRST_OBSTACLE_Z; },
       rain(on) { weather.wx.raining = !!on; weather.wx.wTimer = 999; weather.refreshTag(); },
+      jump() { const r = ramps.addRamp(0, S.pz + 40); obstacles.addBarricade(0, r.z + r.hd + 6); return { z: r.z, hw: r.hw, hd: r.hd, h: r.h }; },
       counts: () => ({ sceneChildren: engine.scene.children.length, entities: store.entities.length, boats: sea.boatCount() }),
-      info: () => ({ state: S.state, level: S.levelId, pz: Math.round(S.pz), speed: +S.speed.toFixed(1), hearts: S.hearts, coins: S.coins, score: Math.floor(S.score), combo: S.combo, raining: weather.wx.raining, biome: weather.wx.curBiome, boats: sea.boatCount() })
+      info: () => ({ state: S.state, level: S.levelId, pz: Math.round(S.pz), speed: +S.speed.toFixed(1), py: +S.py.toFixed(2), air: !S.grounded, hearts: S.hearts, coins: S.coins, score: Math.floor(S.score), combo: S.combo, nitro: Math.round(S.nitro), raining: weather.wx.raining, biome: weather.wx.curBiome, boats: sea.boatCount(), hitbox: [+S.hw.toFixed(2), +S.hd.toFixed(2)] })
     };
   }
 }

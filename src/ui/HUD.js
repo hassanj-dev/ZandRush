@@ -7,7 +7,7 @@ import { S, mult } from '../game/GameState.js';
 const BIOME_ICONS = { desert: '\u{1F335}', green: '\u{1F333}', jungle: '\u{1F334}', sea: '\u{1F309}' };
 
 export function createHUD() {
-  let toastTimer, lastScoreShown = -1, lastPow = '';
+  let toastTimer, lastScoreShown = -1, lastPow = '', lastNitro = -1, lastDrift = null, lastWet = null;
 
   function toast(text, ms = 1200) {
     const t = $('toast'); t.textContent = text; t.classList.add('show');
@@ -35,10 +35,21 @@ export function createHUD() {
   function setWeatherTag(text) { $('weatherTag').textContent = text; }
   function setProgress(pct) { $('progressFill').style.width = pct + '%'; }
 
+  // status tags: only touch the DOM when the value changes
+  function setWet(on) { if (on !== lastWet) { lastWet = on; $('wetTag').classList.toggle('show', on); } }
+  function setDrift(on) { if (on !== lastDrift) { lastDrift = on; $('driftTag').classList.toggle('show', on); } }
+  function setNitro(v) {
+    const pct = Math.round(v);
+    if (pct === lastNitro) return;
+    lastNitro = pct; $('nitroFill').style.width = pct + '%';
+    $('nitroBar').classList.toggle('low', pct < 15);
+  }
+
   function perFrame() {
     const s = Math.floor(S.score);
     if (s !== lastScoreShown) { lastScoreShown = s; $('scoreVal').textContent = s; }
     if (S.combo >= 2) $('comboFill').style.width = (S.comboT / COMBO_TIME * 100) + '%';
+    setNitro(S.nitro); setDrift(S.drifting);
     const parts = [];
     if (S.boost > 0) parts.push(`\u{1F525} NITRO ${S.boost.toFixed(1)}s`);
     if (S.magnet > 0) parts.push(`\u{1F9F2} MAGNET ${S.magnet.toFixed(1)}s`);
@@ -65,9 +76,10 @@ export function createHUD() {
 
   // run reset: counters, powers, progress
   function reset() {
-    lastScoreShown = -1; lastPow = '';
+    lastScoreShown = -1; lastPow = ''; lastNitro = -1; lastDrift = null; lastWet = null;
     updateHearts(); updateCoins(); updateCombo();
     $('powers').innerHTML = ''; setProgress(0);
+    setNitro(S.nitro); setDrift(false); setWet(false);
   }
 
   // overlays / buttons
@@ -75,13 +87,13 @@ export function createHUD() {
   const hideEnd = () => $('end').classList.add('hidden');
   const showEnd = () => $('end').classList.remove('hidden');
   const setEnd = (title, html) => { $('endTitle').textContent = title; $('endText').innerHTML = html; };
-  const touchShow = on => $('touch').classList.toggle('show', on);
+  const touchShow = on => { $('touch').classList.toggle('show', on); $('actions').classList.toggle('show', on); };
   const setReady = () => { $('playBtn').disabled = false; $('playBtn').textContent = 'PLAY'; };
   const setDirButtons = dir => { $('btnL').classList.toggle('on', dir < 0); $('btnR').classList.toggle('on', dir > 0); };
 
   return {
     toast, pop, flashRed, updateHearts, updateCoins, updateBest, updateCombo, hideCombo, clearPowers,
-    setWeatherTag, setProgress, perFrame, buildRoute, reset,
+    setWeatherTag, setProgress, perFrame, buildRoute, reset, setWet, setDrift, setNitro,
     hideMenu, hideEnd, showEnd, setEnd, touchShow, setReady, setDirButtons
   };
 }

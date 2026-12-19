@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -21,6 +21,8 @@
 
   <div id="combo"><span id="comboText"></span><div id="comboBar"><div id="comboFill"></div></div></div>
   <div id="weatherTag"></div>
+  <div id="statusTags"><span id="wetTag">WET ROAD</span><span id="driftTag">DRIFT</span></div>
+  <div id="nitroBar"><span class="lbl">NITRO</span><div class="track"><div id="nitroFill"></div></div></div>
   <div id="powers"></div>
   <div id="toast"></div>
   <div id="pop"></div>
@@ -30,12 +32,24 @@
     <div id="btnR">&#x25B6;</div>
   </div>
 
+  <div id="actions">
+    <div class="col">
+      <button class="act" data-act="brake" type="button">BRAKE</button>
+      <button class="act" data-act="accel" type="button">GAS</button>
+    </div>
+    <div class="col">
+      <button class="act" data-act="hand" type="button">DRIFT</button>
+      <button class="act" data-act="nitro" type="button">NITRO</button>
+    </div>
+  </div>
+
   <div id="menu" class="overlay">
     <div class="card">
       <h1>Desert Racer</h1>
       <div id="route"></div>
       <p>Steer with <b>&larr; &rarr;</b> / <b>A D</b>, or hold the left/right side of the screen.<br>
-         Grab coins, &#x1F525; nitro and &#x1F9F2; magnets. Pass close to traffic for combos!<br>
+         <b>W</b> gas, <b>S</b> brake, <b>Space</b> handbrake drift, <b>Shift</b> nitro.<br>
+         Grab coins, nitro and magnets. Pass close to traffic for combos!<br>
          Rain makes the road slippery, and don't scrape the bridge rails.</p>
       <button id="playBtn" class="btn" disabled>Loading...</button>
       <p id="best" class="small"></p>

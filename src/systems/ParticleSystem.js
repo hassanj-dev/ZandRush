@@ -1,4 +1,4 @@
-// ParticleSystem.js - pooled confetti. (Foam and rail sparks live in SeaSystem.)
+// ParticleSystem.js - pooled confetti and skid marks. (Foam and rail sparks live in SeaSystem.)
 // Phase 12 adds dust, smoke and nitro trails here.
 import { rnd } from '../utils.js';
 
@@ -36,5 +36,28 @@ export function createParticles(engine) {
   }
   function clearConfetti() { conf.forEach(c => { c.m.visible = false; }); }
 
-  return { burstConfetti, updateConfetti, clearConfetti };
+  // ---- skid marks: fixed pool used as a ring buffer (the oldest mark is recycled), fading with age ----
+  const SKID_N = 160, SKID_LIFE = 7, skids = [];
+  const skidG = new THREE.PlaneGeometry(0.28, 0.9); skidG.rotateX(-Math.PI / 2);
+  for (let i = 0; i < SKID_N; i++) {
+    const m = new THREE.Mesh(skidG, new THREE.MeshBasicMaterial({ color: 0x15110e, transparent: true, opacity: 0, depthWrite: false }));
+    m.visible = false; m.renderOrder = 1; scene.add(m);
+    skids.push({ m, age: 0 });
+  }
+  let skidI = 0;
+  function emitSkid(x, z, yaw) {
+    const s = skids[skidI]; skidI = (skidI + 1) % SKID_N;
+    s.age = 0; s.m.position.set(x, 0.065, z); s.m.rotation.y = yaw; s.m.visible = true; s.m.material.opacity = 0.5;
+  }
+  function updateSkids(dt) {
+    for (const s of skids) {
+      if (!s.m.visible) continue;
+      s.age += dt;
+      if (s.age >= SKID_LIFE) { s.m.visible = false; continue; }
+      s.m.material.opacity = 0.5 * (1 - s.age / SKID_LIFE);
+    }
+  }
+  function clearSkids() { skids.forEach(s => { s.m.visible = false; }); }
+
+  return { burstConfetti, updateConfetti, clearConfetti, emitSkid, updateSkids, clearSkids };
 }

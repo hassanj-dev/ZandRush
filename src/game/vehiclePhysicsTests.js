@@ -1,5 +1,5 @@
 // vehiclePhysicsTests.js - run with: node src/game/vehiclePhysicsTests.js
-import { PHYS, targetSpeed, stepSpeed, stepSteer } from './VehiclePhysics.js';
+import { PHYS, DRIFT, NITRO, AIR, targetSpeed, stepSpeed, stepSteer, driftDrag, addNitro, stepNitro, stepSpring, hitKnock, railLimit, rampHeight, launchVelocity, clearsObstacle, stepVertical } from './VehiclePhysics.js';
 let pass = 0, fail = 0;
 const ok = (n, c) => { c ? pass++ : fail++; console.log((c ? 'PASS  ' : 'FAIL  ') + n); };
 const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
@@ -54,6 +54,54 @@ ok('fast car steers a little stronger, capped', Math.abs(steer(1, 40, 3).vx) <= 
 ok('rain slows the response', Math.abs(steer(1, 19, 0.15, { rain: 1 }).vx) < Math.abs(steer(1, 19, 0.15, { rain: 0 }).vx));
 ok('releasing the keys returns vx to ~0', Math.abs((() => { let st = steer(1, 19, 1); for (let i = 0; i < 180; i++) st = stepSteer(st.input, st.vx, 0, 19, 1 / 60); return st.vx; })()) < 0.05);
 ok('sensitivity scales steering', Math.abs(steer(1, 19, 3, { sens: 1.5 }).vx) > Math.abs(steer(1, 19, 3, { sens: 1 }).vx) * 1.4);
+
+
+// --- handbrake drift ---
+ok('drift: slower response early on than normal steering', Math.abs(steer(1, 19, 0.15, { drift: true }).vx) < Math.abs(steer(1, 19, 0.15).vx));
+ok('drift: reaches a bigger sideways speed in the end', Math.abs(steer(1, 19, 4, { drift: true }).vx) > Math.abs(steer(1, 19, 4).vx) * 1.2);
+ok('drift in rain slides even longer', Math.abs(steer(1, 19, 0.3, { drift: true, rain: 1 }).vx) < Math.abs(steer(1, 19, 0.3, { drift: true }).vx));
+ok('driftDrag loses speed but never below brake floor', driftDrag(20, 0.5) < 20 && driftDrag(20, 100) === PHYS.minSpeed);
+ok('driftDrag never speeds a slow car up', driftDrag(5, 1) === 5);
+
+// --- nitro ---
+ok('nitro: not held -> meter unchanged, boost decays', (() => { const r = stepNitro(50, 1, false, 0.5); return r.meter === 50 && near(r.boost, 0.5); })());
+ok('nitro: holding burns the meter at the burn rate', near(stepNitro(100, 0, true, 1).meter, 100 - NITRO.burn));
+ok('nitro: holding keeps boost on', stepNitro(100, 0, true, 0.016).boost > 0);
+ok('nitro: empty meter cannot boost', stepNitro(0, 0, true, 0.1).boost === 0);
+ok('nitro: meter never negative, ends after a few seconds', (() => { let m = 100, b = 0, t = 0; while (m > 0 && t < 20) { const r = stepNitro(m, b, true, 0.033); m = r.meter; b = r.boost; t += 0.033; } return m === 0 && t > 4 && t < 5.5; })());
+ok('nitro: boost fades right after release', (() => { let r = stepNitro(50, 0, true, 0.033); for (let i = 0; i < 20; i++) r = stepNitro(r.meter, r.boost, false, 0.033); return r.boost === 0; })());
+ok('addNitro caps at max, never below 0', addNitro(90, 50) === NITRO.max && addNitro(5, -50) === 0);
+ok('pickup gives a 6 s boost and a half meter', NITRO.pickupBoost === 6 && NITRO.pickupFill === 50);
+
+// --- suspension spring ---
+ok('spring converges to target', (() => { let s = { pos: 0, vel: 0 }; for (let i = 0; i < 120; i++) s = stepSpring(s.pos, s.vel, 0.1, 1 / 60); return near(s.pos, 0.1, 0.002); })());
+ok('spring stable at big dt', (() => { let s = { pos: 0, vel: 0 }; for (let i = 0; i < 300; i++) { s = stepSpring(s.pos, s.vel, 0.2, 0.033); if (!Number.isFinite(s.pos) || Math.abs(s.pos) > 1) return false; } return true; })());
+ok('spring overshoot is small', (() => { let s = { pos: 0, vel: 0 }, mx = 0; for (let i = 0; i < 120; i++) { s = stepSpring(s.pos, s.vel, 0.1, 1 / 60); mx = Math.max(mx, s.pos); } return mx < 0.1 * 1.3; })());
+
+// --- hits and rails ---
+ok('knock pushes away from the obstacle', hitKnock(1, 0, 20) > 0 && hitKnock(-1, 0, 20) < 0);
+ok('knock strength is bounded 3..6', Math.abs(hitKnock(1, 0, 0)) === 3 && Math.abs(hitKnock(1, 0, 100)) === 6);
+ok('railLimit matches the old constant for the old hitbox', near(railLimit(0.8), 5.66));
+ok('wider car has a smaller rail limit', railLimit(1.0) < railLimit(0.8));
+
+// --- ramps + vertical ---
+ok('ramp: start edge 0, top edge rh, middle rh/2', near(rampHeight(0, 100, 1.5, 2.2, 1.4, 0, 97.8), 0) && near(rampHeight(0, 100, 1.5, 2.2, 1.4, 0, 102.2), 1.4) && near(rampHeight(0, 100, 1.5, 2.2, 1.4, 0, 100), 0.7));
+ok('ramp: null outside its footprint', rampHeight(0, 100, 1.5, 2.2, 1.4, 2, 100) === null && rampHeight(0, 100, 1.5, 2.2, 1.4, 0, 110) === null);
+ok('launch velocity is bounded', launchVelocity(0.3, 5) === AIR.minVy && launchVelocity(0.5, 60) === AIR.maxVy);
+ok('clearsObstacle: high enough clears, low does not, undefined never', clearsObstacle(1.3, 1.35) && !clearsObstacle(0.2, 1.35) && !clearsObstacle(5, undefined));
+ok('grounded on flat ground stays at 0', (() => { const r = stepVertical(0, 0, true, 0, 0, 20, 0.016); return r.py === 0 && r.grounded && !r.landed; })());
+ok('climbing a ramp follows the surface', (() => { const r = stepVertical(0.5, 0, true, 0.8, 0.3, 20, 0.016); return r.py === 0.8 && r.grounded; })());
+ok('leaving the ramp top launches the car', (() => { const r = stepVertical(1.4, 0, true, 0, 0.32, 20, 0.016); return !r.grounded && r.vy > 5; })());
+ok('flight lands, never goes below ground, has airtime 0.5..1.5 s, reports impact', (() => {
+  let st = { py: 1.4, vy: 0, grounded: true }, t = 0, impact = 0, minPy = 9;
+  for (let i = 0; i < 400 && t < 5; i++) {
+    st = stepVertical(st.py, st.vy, st.grounded, 0, 0.32, 20, 0.016); t += 0.016; minPy = Math.min(minPy, st.py);
+    if (st.landed) { impact = st.impact; break; }
+  }
+  return st.landed && minPy >= 0 && t > 0.5 && t < 1.5 && impact > 5;
+})());
+ok('flat-ground car with slope 0 never jumps', (() => { const r = stepVertical(0.3, 0, true, 0, 0, 20, 0.016); return r.vy <= 0; })());
+ok('apex of a typical launch clears a 1.35 m barricade', (() => { let st = { py: 1.4, vy: 0, grounded: true }, mx = 0; for (let i = 0; i < 200; i++) { st = stepVertical(st.py, st.vy, st.grounded, 0, 0.32, 20, 0.016); mx = Math.max(mx, st.py); if (st.landed) break; } return mx > 1.5; })());
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
