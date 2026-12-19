@@ -3,6 +3,8 @@
 import { $ } from '../utils.js';
 import { COMBO_TIME } from '../config/GameConfig.js';
 import { S, mult } from '../game/GameState.js';
+import { activeChips } from '../world/powerLogic.js'; /*7*/
+import { ICONS } from '../config/powerups.js';
 
 const BIOME_ICONS = { desert: '\u{1F335}', green: '\u{1F333}', jungle: '\u{1F334}', sea: '\u{1F309}' };
 
@@ -50,10 +52,7 @@ export function createHUD() {
     if (s !== lastScoreShown) { lastScoreShown = s; $('scoreVal').textContent = s; }
     if (S.combo >= 2) $('comboFill').style.width = (S.comboT / COMBO_TIME * 100) + '%';
     setNitro(S.nitro); setDrift(S.drifting);
-    const parts = [];
-    if (S.boost > 0) parts.push(`\u{1F525} NITRO ${S.boost.toFixed(1)}s`);
-    if (S.magnet > 0) parts.push(`\u{1F9F2} MAGNET ${S.magnet.toFixed(1)}s`);
-    const str = parts.map(p => `<span>${p}</span>`).join('');
+    const str = activeChips(S).map(c => `<span style="border-color:${c.color}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="${c.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="${ICONS[c.icon]}"/></svg>${c.name} ${c.left.toFixed(1)}s</span>`).join('');
     if (str !== lastPow) { lastPow = str; $('powers').innerHTML = str; }
   }
 

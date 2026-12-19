@@ -4,6 +4,7 @@ import { rnd, clamp, shuffle, laneX } from '../utils.js';
 import { S } from '../game/GameState.js';
 import { patternThresholds, rampFactor, multiLaneChance, spawnGap } from './worldMath.js';
 import { rampChance, rampBarricadeZ, rampCoinsZ } from './rampLogic.js';
+import { pickPowerup } from './powerLogic.js'; /*7*/
 
 export function createSpawner({ obstacles, traffic, powerups, ramps, levelManager }) {
   // Ramp, a barricade to jump, coins after the landing. Returns how far past z the pattern reaches.
@@ -30,11 +31,9 @@ export function createSpawner({ obstacles, traffic, powerups, ramps, levelManage
       const n = Math.random() < multiLaneChance('traffic', ramp, bridge) ? 2 : 1;
       shuffle([0, 1, 2, 3]).slice(0, n).forEach((l, i) => traffic.addTraffic(laneX(l), z + i * 3));
     } else {
-      const p = Math.random(), x = laneX(Math.floor(rnd(0, 4)));
-      if (p < 0.55) powerups.addNitro(x, z);
-      else if (p < 0.8) powerups.addMagnet(x, z);
-      else if (S.hearts < (S.maxHearts || MAX_HEARTS)) powerups.addRepair(x, z);
-      else powerups.addNitro(x, z);
+      const x = laneX(Math.floor(rnd(0, 4)));                  // pickup: weighted table pick (config/powerups.js)
+      const id = pickPowerup(Math.random(), { hearts: S.hearts, maxHearts: S.maxHearts || MAX_HEARTS, baseMax: level ? level.maxHealth : MAX_HEARTS, progress: level ? clamp(S.pz / level.length, 0, 1) : 0 });
+      powerups.spawn(id, x, z);
     }
     return 0;
   }

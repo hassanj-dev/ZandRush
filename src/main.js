@@ -18,6 +18,8 @@ import { createWeather } from './world/WeatherSystem.js';
 import { createParticles } from './systems/ParticleSystem.js';
 import { createInput } from './InputManager.js';
 import { createHUD } from './ui/HUD.js';
+import { mountIcons } from './ui/icons.js'; /*8*/
+import { createUIManager } from './ui/UIManager.js';
 import { createGame } from './game/GameManager.js';
 import { createGameLoop } from './game/GameLoop.js';
 import { createSaveSystem } from './systems/SaveSystem.js'; /*6C*/
@@ -25,6 +27,10 @@ import { createProgress } from './campaign/ProgressManager.js';
 import { createRewards } from './campaign/RewardManager.js';
 import { createVehicleStore } from './systems/VehicleStore.js';
 import { createVehicleManager } from './game/VehicleManager.js';
+import { createLoadTracker, hookGLTFLoader, bindLoadingScreen } from './ui/LoadingScreen.js';
+const loadTracker = createLoadTracker();
+hookGLTFLoader(THREE, loadTracker);          // must run before models start loading
+const loading = bindLoadingScreen(loadTracker);
 
 function bootGuard() {
   if (location.protocol === 'file:') {
@@ -49,6 +55,8 @@ function boot() {
   if (devLevel) S.levelId = devLevel;
 
   const engine = createEngine();
+  mountIcons();                                               // SVG sprite for icon()
+  const ui = createUIManager();                               // screen registry + back-stack (screens are registered in Phase 9)
   const hud = createHUD();
   const env = createEnvironment(engine, levelManager);
   const sea = createSea(engine);
@@ -71,7 +79,7 @@ function boot() {
 
   let game;                                                   // input needs game.start, game needs input
   const input = createInput({ onStart: () => game.start() });
-  game = createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles });
+  game = createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles, rewards });
   const loop = createGameLoop({ engine, game, hud });
 
   $('playBtn').addEventListener('click', () => game.start());
@@ -81,7 +89,7 @@ function boot() {
   engine.applyQuality(engine.qLevel);                         // also fires the rain draw-range listener
   loop.start();
 
-  loadModels().then(() => { game.onModelsReady(); if (devLevel) game.start(devLevel); }).catch(err => {
+  loadModels().then(() => { game.onModelsReady(); loading.finish(); if (devLevel) game.start(devLevel); }).catch(err => {
     console.error(err);
     showFatal(err.message + '. Make sure you run a local server (python -m http.server 8000) and that the models/ folder is intact.');
   });
@@ -89,11 +97,16 @@ function boot() {
   // Dev helpers: open the page with ?debug, then use __dbg in the console.
   if (/[?&]debug/.test(location.search)) {
     window.__dbg = {
+      ui,
       god() { S.hearts = 99; hud.updateHearts(); },
+      power: id => game.givePower(id),                          // dev: apply a power-up now (nitro|mega|magnet|shield|slowmo|repair|life) /*7*/
+      drop: id => powerups.spawn(id, 0, S.pz + 25),             // dev: place a pickup 25 m ahead in the middle of the road
       car(id) { const c = vehicles.equip(id); return { id: c.id, hitbox: [+c.hw.toFixed(2), +c.hd.toFixed(2)], tuning: vehicles.tuning }; },   // dev: ignores ownership
       coins(n) { rewards.earn(n); return rewards.wallet; },
       buy: id => vstore.buy(id), select: id => { const r = vstore.select(id); if (r.ok) vehicles.equipSelected(); return r; },
       paint: hex => vehicles.setPaint(hex), wheels: id => vehicles.setWheels(id), trail: id => vehicles.setTrail(id),
+      results: () => game.getResults(),                            // dev: last mission results object /*7B*/
+      finish() { S.pz = levelManager.active ? levelManager.active.length : 0; },   // dev: jump to the finish line
       warp(z) { store.clear(); env.warpScenery(z); S.pz = z; S.spawnZ = z + FIRST_OBSTACLE_Z; },
       rain(on) { weather.wx.raining = !!on; weather.wx.wTimer = 999; weather.refreshTag(); },
       jump() { const r = ramps.addRamp(0, S.pz + 40); obstacles.addBarricade(0, r.z + r.hd + 6); return { z: r.z, hw: r.hw, hd: r.hd, h: r.h }; },

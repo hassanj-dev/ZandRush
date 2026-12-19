@@ -12,9 +12,14 @@ import {
   targetSpeed, stepSpeed, stepSteer, driftDrag, addNitro, stepNitro, DRIFT, NITRO,
   stepSpring, hitKnock, railLimit, rampHeight, clearsObstacle, stepVertical
 } from './VehiclePhysics.js';
-import { applyDamage, hitSpeedMul, hitKnockMul } from './vehicleTuning.js'; /*6C*/
+import { applyDamage, hitSpeedMul, hitKnockMul } from './vehicleTuning.js';
+import { POWERUPS } from '../config/powerups.js'; /*7*/
+import { applyPickup, tickPowers, absorbHit, boostAdd, trafficVz } from '../world/powerLogic.js';
+import { createTracker } from '../campaign/MissionTracker.js'; /*7B*/
+import { buildResults, claimInput, summaryLines } from '../campaign/MissionResults.js';
+import { COIN_STREAK, onCoin, driftComboGain } from './comboLogic.js'; /*6C*/
 
-export function createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles }) {
+export function createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles, rewards }) {
   const { scene, camera, sun, headlight } = engine;
   const W = weather.W;
 
@@ -25,13 +30,18 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
   const playerGroup = vehicles.group;                         // the vehicle manager owns the car model, flames and group
   playerGroup.add(headlight, headlight.target);
   scene.add(playerGroup);
+  // shield bubble: one shared sphere, scaled to the car's hitbox each frame
+  const shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x38d6b3, transparent: true, opacity: 0.28, depthWrite: false, fog: false }));
+  shieldMesh.visible = false; shieldMesh.position.y = 0.8; playerGroup.add(shieldMesh);
 
   const lookPos = new THREE.Vector3(0, 0, 8);
   const shakeOff = new THREE.Vector3();
 
   const levelLength = () => (levelManager.active ? levelManager.active.length : 0);
+  const tracker = createTracker();                            // per-run mission counters (7.6)
+  let runToken = 0, lastResults = null;                       // RewardManager claim token + last results object (7.8)
 
-  function addCombo(n = 1) { S.combo += n; S.comboT = COMBO_TIME; hud.updateCombo(); }
+  function addCombo(n = 1) { S.combo += n; S.comboT = COMBO_TIME; tracker.combo(S.combo); hud.updateCombo(); }
 
   // ---------- level loading ----------
   function loadActive(id) {
@@ -48,9 +58,9 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
   function endDrift() {
     if (S.driftRun >= DRIFT.minRun) {
       const pts = Math.round(S.driftRun * DRIFT.scorePerMetre * mult());
-      S.score += pts; addCombo(1); hud.pop('DRIFT +' + pts);
+      S.score += pts; addCombo(driftComboGain(S.driftRun)); hud.pop('DRIFT +' + pts);
     }
-    S.driftTotal += S.driftRun;
+    S.driftTotal += S.driftRun; tracker.drift(S.driftRun);
     S.driftRun = 0; S.drifting = false;
   }
 
@@ -62,9 +72,10 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     e.vz = (e.vz || 0) + extraVz;
   }
   function hurt(e) {
+    if (absorbHit(S)) { tracker.shield(); knock(e, 0); S.invuln = 1; S.shake = Math.max(S.shake, 0.3); hud.pop('SHIELD BLOCKED!'); return; }   // shield: absorbs one hit, then pops
     if (S.drifting) endDrift();
-    const dm = applyDamage(S.dmg || 0, vehicles.tuning.durability); S.dmg = dm.acc; S.hearts = Math.max(0, S.hearts - dm.lost);   // durability scales damage
-    S.invuln = INVULN_TIME; S.slow = 0.9; S.speed *= hitSpeedMul(vehicles.tuning.durability);
+    const dm = applyDamage(S.dmg || 0, vehicles.tuning.durability); S.dmg = dm.acc; S.hearts = Math.max(0, S.hearts - dm.lost); tracker.hit(dm.lost); S.coinStreak = 0;   // durability scales damage
+    S.invuln = INVULN_TIME; S.hitSlow = 0.9; S.speed *= hitSpeedMul(vehicles.tuning.durability);
     S.vx = hitKnock(S.px, e.x, S.speed) * hitKnockMul(vehicles.tuning.durability);                      // shove sideways, away from what we hit
     S.combo = 0; hud.updateCombo(); S.shake = 0.7;
     knock(e, 0);
@@ -76,7 +87,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     S.score += 30 * mult(); addCombo(1); hud.pop('SMASH! +' + 30 * mult());
   }
   function nearMiss() {
-    S.closeCalls++; addCombo(1); S.score += 50 * mult(); hud.pop('CLOSE CALL! +' + 50 * mult());
+    S.closeCalls++; tracker.closeCall(); addCombo(1); S.score += 50 * mult(); hud.pop('CLOSE CALL! +' + 50 * mult());
     S.nitro = addNitro(S.nitro, NITRO.closeCallFill);
   }
   function railHit(side) {
@@ -86,6 +97,24 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     if (S.drifting) endDrift();
     sea.burstSparks(side * (RAIL_X - RAIL_THICK / 2), S.pz, side);
     hud.pop('CLANG!');
+  }
+
+  // ---------- power-ups (table: config/powerups.js, rules: world/powerLogic.js) ----------
+  function collectPower(e) {
+    const def = POWERUPS[e.type];
+    if (!def) return;
+    const r = applyPickup(S, e.type, { baseMax: levelManager.active ? levelManager.active.maxHealth : S.maxHearts });
+    S.score += r.score;
+    if (def.meter) S.nitro = addNitro(S.nitro, def.meter);
+    if (r.hearts) hud.updateHearts();
+    if (def.toast) hud.toast(def.toast, 1000);
+    hud.pop(r.note);
+  }
+
+  function collectCoin() {
+    S.coins++; tracker.coin(); addCombo(1); S.score += 10 * mult(); hud.updateCoins();
+    const c = onCoin(S.coinStreak); S.coinStreak = c.streak; S.coinStreakT = COIN_STREAK.window;
+    if (c.bonus) { S.score += c.bonus; hud.pop('COIN STREAK x' + c.streak + ' +' + c.bonus); }
   }
 
   function updateEntities(dt, playing) {
@@ -99,14 +128,14 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
         if (e.life > 1.6) store.remove(i);
         continue;
       }
-      if (e.vz) e.z += e.vz * dt;
+      if (e.vz) e.z += (e.type === 'car' ? trafficVz(e.vz, S.speed, S.slowK) : e.vz) * dt;   // slow-mo only changes moving traffic
       if (e.type === 'coin') {
         m.rotation.y += 5 * dt;
         if (playing && S.magnet > 0) {
           const dx = S.px - e.x, dz = S.pz - e.z, d = Math.hypot(dx, dz);
           if (d < 11 && d > 0.01) { const s = Math.min(d, 32 * dt); e.x += dx / d * s; e.z += dz / d * s; }
         }
-      } else if (e.type === 'nitro' || e.type === 'magnet' || e.type === 'repair') {
+      } else if (POWERUPS[e.type]) {
         m.rotation.y += 2 * dt; m.position.y = Math.sin(time * 4 + e.z) * 0.15;
       }
       m.position.x = e.x; m.position.z = e.z;
@@ -128,17 +157,8 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
         if (!e.jumped) { e.jumped = true; S.score += 25 * mult(); hud.pop('JUMPED! +' + 25 * mult()); }
         continue;
       }
-      if (e.type === 'coin') { S.coins++; addCombo(1); S.score += 10 * mult(); hud.updateCoins(); store.remove(i); }
-      else if (e.type === 'nitro') {
-        S.boost = Math.max(S.boost, NITRO.pickupBoost); S.nitro = addNitro(S.nitro, NITRO.pickupFill); S.score += 100;
-        hud.toast('NITRO!', 1000); hud.pop('Smash through traffic!'); store.remove(i);
-      }
-      else if (e.type === 'magnet') { S.magnet = MAGNET_TIME; hud.pop('MAGNET! \u{1F9F2}'); store.remove(i); }
-      else if (e.type === 'repair') {
-        if (S.hearts < S.maxHearts) { S.hearts++; hud.updateHearts(); hud.pop('+1 HEART \u2764\uFE0F'); }
-        else { S.score += 50; hud.pop('+50'); }
-        store.remove(i);
-      }
+      if (e.type === 'coin') { collectCoin(); store.remove(i); }
+      else if (POWERUPS[e.type]) { collectPower(e); store.remove(i); }
       else if (S.boost > 0) smash(e);
       else if (S.invuln <= 0) hurt(e);
     }
@@ -147,15 +167,15 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
   // ---------- run flow ----------
   function resetGame() {
     const level = levelManager.active;
-    store.clear(); env.clearScenery(); sea.clearSea(); particles.clearConfetti(); particles.clearSkids();
+    store.clear(); env.clearScenery(); sea.clearSea(); particles.clearConfetti(); particles.clearSkids(); tracker.start();
     skidAcc = 0; winT = 0; winWave = 0; railCd = 0; S.perfWarm = 0; S.dmg = 0;
     Object.assign(S, {
       px: 0, pz: 0, vx: 0, steerIn: 0, speed: BASE_SPEED, time: 0,
       maxHearts: level.maxHealth, hearts: level.maxHealth,
-      coins: 0, invuln: 0, boost: 0, nitro: NITRO.start, magnet: 0, slow: 0, spawnZ: FIRST_OBSTACLE_Z,
+      coins: 0, invuln: 0, boost: 0, nitro: NITRO.start, magnet: 0, hitSlow: 0, mega: 0, shield: 0, slowmo: 0, slowK: 0, spawnZ: FIRST_OBSTACLE_Z,
       py: 0, vy: 0, grounded: true, slope: 0, airT: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, susp: 0, suspV: 0,
       drifting: false, driftRun: 0, driftTotal: 0,
-      score: 0, combo: 0, comboT: 0, closeCalls: 0, shake: 0
+      score: 0, combo: 0, comboT: 0, closeCalls: 0, shake: 0, coinStreak: 0, coinStreakT: 0
     });
     shakeOff.set(0, 0, 0); camera.position.set(16, 17, -16); lookPos.set(0, 0, 8);
     input.reset();
@@ -168,21 +188,26 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     loadActive(Number.isInteger(id) ? id : S.levelId);
     resetGame();
-    S.state = 'play';
+    S.state = 'play'; lastResults = null; runToken = rewards ? rewards.startRun(S.levelId) : 0;   // one claim token per mission start
     hud.hideMenu(); hud.hideEnd(); hud.touchShow(true);
     hud.toast('GO!', 900);
   }
 
   function endGame(won) {
+    if (S.state !== 'play') return;                            // a hit and the finish in the same frame must not end the run twice
     if (S.drifting) endDrift();
+    tracker.stop();
     S.state = won ? 'win' : 'over';
     const finalScore = Math.floor(S.score), isBest = finalScore > best;
     if (isBest) { best = finalScore; try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {} }
     hud.updateBest(best);
+    const res = buildResults({ level: levelManager.active, won, stats: tracker.snapshot(), score: finalScore, reason: won ? 'finished' : 'destroyed' });
+    res.bestScore = best; res.newBest = isBest;                // (legacy global best until Phase 9 shows per-mission bests)
+    res.payout = rewards && runToken ? rewards.claim(runToken, claimInput(res)) : null;   // pays exactly once per token
+    runToken = 0; lastResults = res;
     if (won) { winT = 0; winWave = 0; particles.burstConfetti(90, env.finishH, levelLength()); hud.toast('\u{1F3C1} FINISH!', 2200); }
     hud.hideCombo(); hud.clearPowers();
-    hud.setEnd(won ? 'DELIVERED! \u{1F3C1}' : 'GAME OVER',
-      `Score: <b>${finalScore}</b>${isBest ? ' \u2014 new best! \u{1F389}' : ''}<br>Coins: ${S.coins} &nbsp; Close calls: ${S.closeCalls}<br>Drift: ${Math.round(S.driftTotal)} m<br>Best: ${best}`);
+    hud.setEnd(won ? 'DELIVERED! \u{1F3C1}' : 'GAME OVER', summaryLines(res).join('<br>') + (isBest ? '<br>New best score!' : ''));
     hud.touchShow(false);
     const expected = won ? 'win' : 'over';
     setTimeout(() => { if (S.state === expected) hud.showEnd(); }, won ? 2800 : 700);
@@ -236,8 +261,11 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
 
     if (playing) {
       S.invuln = Math.max(0, S.invuln - dt);
-      S.magnet = Math.max(0, S.magnet - dt); S.slow = Math.max(0, S.slow - dt);
+      tickPowers(S, dt); S.slowK += ((S.slowmo > 0 ? 1 : 0) - S.slowK) * (1 - Math.exp(-4 * dt));
+      S.magnet = Math.max(0, S.magnet - dt); S.hitSlow = Math.max(0, S.hitSlow - dt);
       if (S.combo > 0) { S.comboT -= dt; if (S.comboT <= 0) { S.combo = 0; hud.updateCombo(); } }
+      S.coinStreakT = Math.max(0, S.coinStreakT - dt); if (S.coinStreakT === 0) S.coinStreak = 0;
+      tracker.tick(dt);                                       // mission time: only advances while playing (pause freezes it)
 
       // nitro: Shift / NITRO button burns the meter; S.boost is the boost timer (also set by pickups)
       const nt = stepNitro(S.nitro, S.boost, input.getNitro(), dt);
@@ -255,8 +283,8 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
         S.speed = driftDrag(S.speed, dt);                      // sliding scrubs speed instead of re-accelerating
       } else {
         const cruise = BASE_SPEED + (MAX_SPEED - BASE_SPEED) * clamp(S.pz / L, 0, 1);
-        const tgt = targetSpeed({ cruise, throttle, brake, boost: S.boost > 0 ? BOOST_ADD : 0, slowMul: S.slow > 0 ? 0.55 : 1 }, vehicles.tuning.phys);
-        S.speed = stepSpeed(S.speed, tgt, dt, { throttle, brake, forced: S.slow > 0 }, vehicles.tuning.phys);
+        const tgt = targetSpeed({ cruise, throttle, brake, boost: boostAdd(S), slowMul: S.hitSlow > 0 ? 0.55 : 1 }, vehicles.tuning.phys);
+        S.speed = stepSpeed(S.speed, tgt, dt, { throttle, brake, forced: S.hitSlow > 0 }, vehicles.tuning.phys);
       }
       const st = stepSteer(S.steerIn, S.vx, dir, S.speed, dt, { steerSpeed: vehicles.tuning.steerSpeed, rain: W.rain, drift: slide, sens: air ? 0.3 : 1 });   // screen-right = world -X
       S.steerIn = st.input; S.vx = st.vx;
@@ -322,6 +350,8 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     playerGroup.rotation.set(S.pitch, win ? spin : clamp(S.vx / Math.max(S.speed, 6) * yawK, -0.8, 0.8), S.roll);
     playerGroup.visible = S.invuln <= 0 || Math.floor(S.time * 14) % 2 === 0;
     vehicles.updateFlames(S.boost > 0);
+    shieldMesh.visible = S.shield > 0 && (S.shield > 2 || Math.floor(S.time * 8) % 2 === 0);   // blinks in the last 2 s
+    if (shieldMesh.visible) shieldMesh.scale.set(S.hw * 1.7, 1.0, S.hd * 1.45);
 
     if (playing) {
       spawner.update();
@@ -358,5 +388,6 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     hud.setDirButtons(dir);
   }
 
-  return { init, start, update, onModelsReady, resetGame, loadActive, getBest: () => best };
+  return { init, start, update, onModelsReady, resetGame, loadActive, getBest: () => best, getResults: () => lastResults,
+    givePower: id => { if (!POWERUPS[id]) return null; collectPower({ type: id }); return { boost: +S.boost.toFixed(1), mega: +S.mega.toFixed(1), shield: +S.shield.toFixed(1), slowmo: +S.slowmo.toFixed(1), magnet: +S.magnet.toFixed(1), hearts: S.hearts, maxHearts: S.maxHearts }; } };
 }
