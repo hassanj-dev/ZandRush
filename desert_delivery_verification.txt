@@ -1,6 +1,0 @@
-node_test_exit=0
-test_scripts_with_zero_failures=25
-individual_PASS_assertions=515
-node_syntax_check=PASS
-silent_source_scan=PASS (only allowed legacy cleanup matched)
-patch_apply_check=PASS
