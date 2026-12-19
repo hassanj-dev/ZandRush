@@ -286,7 +286,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
         const tgt = targetSpeed({ cruise, throttle, brake, boost: boostAdd(S), slowMul: S.hitSlow > 0 ? 0.55 : 1 }, vehicles.tuning.phys);
         S.speed = stepSpeed(S.speed, tgt, dt, { throttle, brake, forced: S.hitSlow > 0 }, vehicles.tuning.phys);
       }
-      const st = stepSteer(S.steerIn, S.vx, dir, S.speed, dt, { steerSpeed: vehicles.tuning.steerSpeed, rain: W.rain, drift: slide, sens: air ? 0.3 : 1 });   // screen-right = world -X
+      const st = stepSteer(S.steerIn, S.vx, dir, S.speed, dt, { steerSpeed: vehicles.tuning.steerSpeed * ((S.prefs && S.prefs.steer) || 1), rain: W.rain, drift: slide, sens: air ? 0.3 : 1 });   // screen-right = world -X
       S.steerIn = st.input; S.vx = st.vx;
 
       if (sliding) {
@@ -372,7 +372,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
 
     // camera: follows the car, rises a little with jumps, widens with speed
     camera.position.sub(shakeOff); shakeOff.set(0, 0, 0);
-    const k = 1 - Math.exp(-5 * dt);
+    const k = 1 - Math.exp(-5 * ((S.prefs && S.prefs.cam) || 1) * dt);
     camera.position.x += (S.px + 16 - camera.position.x) * k;
     camera.position.y += (17 + S.py * 0.5 - camera.position.y) * k;
     camera.position.z += (S.pz - 16 - camera.position.z) * k;

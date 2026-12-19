@@ -28,6 +28,17 @@ import { createRewards } from './campaign/RewardManager.js';
 import { createVehicleStore } from './systems/VehicleStore.js';
 import { createVehicleManager } from './game/VehicleManager.js';
 import { createLoadTracker, hookGLTFLoader, bindLoadingScreen } from './ui/LoadingScreen.js';
+import { createScreenData } from './ui/screenLogic.js';
+import { createCampaignScreen } from './ui/CampaignScreen.js';
+import { createResultScreens } from './ui/ResultScreens.js';
+import { createSettings, createApplier, resetProgress } from './systems/SettingsStore.js';
+import { BEST_KEY as BEST_SCORE_KEY } from './config/GameConfig.js';
+import * as VEHICLE_CONFIG from './config/vehicles.js';
+import * as COSMETIC_CONFIG from './config/cosmetics.js';
+import { createGarageData } from './ui/garageLogic.js';
+import { createGarageScreen } from './ui/GarageScreen.js';
+import { createGaragePreview } from './ui/GaragePreview.js';
+import { createSettingsScreen, createConfirm } from './ui/SettingsScreen.js';
 const loadTracker = createLoadTracker();
 hookGLTFLoader(THREE, loadTracker);          // must run before models start loading
 const loading = bindLoadingScreen(loadTracker);
@@ -82,6 +93,36 @@ function boot() {
   game = createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles, rewards });
   const loop = createGameLoop({ engine, game, hud });
 
+  // ---- Phase 9.4-9.6: campaign map, Mission Complete, Game Over ----
+  const screenData = createScreenData({ levelManager, progress, levels: LEVELS, state: S });
+  const menuId = () => ['mainMenu', 'menu', 'main'].find(i => ui.has(i)) || null;      // 9.3 main-menu screen id (looked up lazily)
+  const idle = () => { game.resetGame(); S.state = 'menu'; hud.touchShow(false); };    // calm scene before showing menus
+  const playLevel = id => { ui.clear(); game.start(id); };
+  const campaign = createCampaignScreen({ ui, data: screenData, onPlay: playLevel, onBack: () => { const m = menuId(); if (m) ui.home(m); } });
+  const results = createResultScreens({ ui, data: screenData,
+    onRetry: () => playLevel(S.levelId), onNext: playLevel,
+    onCampaign: () => { idle(); campaign.openHome(); },
+    onMenu: () => { idle(); const m = menuId(); if (m) ui.home(m); else campaign.openHome(); } });
+  const legacyHideEnd = hud.hideEnd;
+  hud.showEnd = () => results.show(game.getResults());                                // GameManager calls hud.showEnd() after a win/loss
+  hud.hideEnd = () => { legacyHideEnd(); results.hideAll(); };
+
+  // ---- Phase 9.7-9.9: garage, settings, touch controls ----
+  const settings = createSettings({ storage });
+  const applyPrefs = createApplier({ engine, ui, state: S, doc: document });
+  settings.onChange(applyPrefs); applyPrefs(settings.get());
+  const confirmDialog = createConfirm({ ui });
+  const toMenu = () => { const m = menuId(); if (m) ui.home(m); };
+  const settingsScreen = createSettingsScreen({ ui, settings, confirm: confirmDialog, onBack: toMenu,
+    onResetProgress: () => { resetProgress(storage, { extra: [BEST_SCORE_KEY] }); location.reload(); } });
+  const garagePreview = createGaragePreview({ engine, vehicles, state: S });
+  const garageData = createGarageData({ vstore, vehicles, rewards, vehicleMod: VEHICLE_CONFIG, cosmeticMod: COSMETIC_CONFIG });
+  const garage = createGarageScreen({ ui, data: garageData, onBack: toMenu, onOpen: () => garagePreview.start(), onClose: () => garagePreview.stop() });
+  const baseUpdate = game.update;
+  game.update = dt => { baseUpdate(dt); garagePreview.tick(dt); };                    // garage camera/spin runs after the game update
+  const baseFlash = hud.flashRed;
+  hud.flashRed = () => { baseFlash(); settings.vibrate(60); };                        // haptic on hit (off unless enabled in Settings)
+
   $('playBtn').addEventListener('click', () => game.start());
   $('restartBtn').addEventListener('click', () => game.start());
 
@@ -97,6 +138,12 @@ function boot() {
   // Dev helpers: open the page with ?debug, then use __dbg in the console.
   if (/[?&]debug/.test(location.search)) {
     window.__dbg = {
+      garage: () => garage.open(), settings: () => settingsScreen.open(), prefs: () => settings.get(), vstore, garageData,
+      screens: () => ({ nodes: screenData.nodes(), last: screenData.resultView(game.getResults()) }),
+      campaign: () => campaign.open(),
+      progress,
+      hearts: n => { S.hearts = n; hud.updateHearts(); return S.hearts; },
+      preview: (won = true, stars = 3) => results.show({ won, stars, reason: 'destroyed', score: 12345, bestScore: 20000, newBest: won, stats: { closeCalls: 4, coins: 12, time: 83 }, payout: { coins: 150 } }),
       ui,
       god() { S.hearts = 99; hud.updateHearts(); },
       power: id => game.givePower(id),                          // dev: apply a power-up now (nitro|mega|magnet|shield|slowmo|repair|life) /*7*/

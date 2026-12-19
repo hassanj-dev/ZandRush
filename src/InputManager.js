@@ -1,15 +1,16 @@
 // InputManager.js - the ONLY owner of keyboard / touch / pointer listeners.
 import { $, clamp } from './utils.js';
 import { S } from './game/GameState.js';
+import { isUiTarget, axis } from './systems/touchLogic.js';
 
 export function createInput({ onStart }) {
   const keys = {};
   const held = {};                                           // on-screen action buttons: accel | brake | hand | nitro
   let touchDir = 0, touchId = null;
-  const isTouch = 'ontouchstart' in window || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  const isTouch = /[?&]touch(&|$)/.test(location.search) || 'ontouchstart' in window || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
   if (isTouch) { $('touch').classList.add('enabled'); $('actions').classList.add('enabled'); }
 
-  const getDir = () => clamp((keys.right ? 1 : 0) - (keys.left ? 1 : 0) + touchDir, -1, 1);
+  const getDir = () => axis({ keyLeft: keys.left, keyRight: keys.right, btnLeft: held.steerL, btnRight: held.steerR, zone: touchDir });
   const getThrottle = () => !!(keys.up || held.accel);       // W / ArrowUp / GAS button
   const getBrake = () => !!(keys.down || held.brake);        // S / ArrowDown / BRAKE button
   const getHandbrake = () => !!(keys.hand || held.hand);     // Space / DRIFT button
@@ -27,13 +28,14 @@ export function createInput({ onStart }) {
     // handbrake / nitro only count while playing, so the Space that starts a run is not also a drift
     if (k && (k !== 'hand' && k !== 'nitro' || S.state === 'play')) keys[k] = true;
     if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat &&
-        (S.state === 'menu' || S.state === 'over' || S.state === 'win')) onStart();
+        (S.state === 'menu' || S.state === 'over' || S.state === 'win') &&
+        !document.querySelector('.screen.is-open')) onStart();   // Space/Enter must not start a run behind garage/settings/campaign
   });
   window.addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
 
   function releaseAll() {
     keys.left = keys.right = keys.up = keys.down = keys.hand = keys.nitro = false;
-    touchDir = 0; touchId = null;
+    touchDir = 0; touchId = null; held.steerL = held.steerR = false;
     document.querySelectorAll('#actions .act').forEach(b => { held[b.dataset.act] = false; b.classList.remove('on'); });
   }
   window.addEventListener('blur', releaseAll);
@@ -48,9 +50,18 @@ export function createInput({ onStart }) {
     b.addEventListener('contextmenu', e => e.preventDefault());
   });
 
+  // steer buttons (9.9): real pointer buttons with their own pointer capture, so one thumb steers while the other uses nitro
+  [['btnL', 'steerL'], ['btnR', 'steerR']].forEach(([id, k]) => {
+    const b = $(id); if (!b) return;
+    const on = e => { e.preventDefault(); held[k] = true; try { b.setPointerCapture(e.pointerId); } catch (err) {} };
+    const off = () => { held[k] = false; };
+    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  });
+
   const setTouch = e => { touchDir = e.clientX < window.innerWidth / 2 ? -1 : 1; };
   window.addEventListener('pointerdown', e => {
-    if (S.state !== 'play' || e.target.closest('button')) return;
+    if (S.state !== 'play' || S.paused || isUiTarget(e.target) || (S.prefs && S.prefs.zones === false)) return;   // a tap on any UI never steers
     touchId = e.pointerId; setTouch(e);
   });
   window.addEventListener('pointermove', e => { if (e.pointerId === touchId) setTouch(e); });
