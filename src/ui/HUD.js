@@ -120,6 +120,7 @@ export function createHUD() {
     const el = $('route'), css = c => c.getStyle();
     el.innerHTML = '';
     if (!level) return;
+    if (level.endless) { $('progress').style.background = ''; return; }   // endless: no route tiles, the bar shows the difficulty ramp
     const segs = level.bounds, n = segs.length, total = level.length;
     segs.forEach((seg, i) => {
       const e = BIOMES[seg.biome].clear, d = document.createElement('div');

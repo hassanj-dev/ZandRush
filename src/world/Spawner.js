@@ -5,6 +5,7 @@ import { S } from '../game/GameState.js';
 import { patternThresholds, rampFactor, multiLaneChance, spawnGap } from './worldMath.js';
 import { rampChance, rampBarricadeZ, rampCoinsZ } from './rampLogic.js';
 import { pickPowerup } from './powerLogic.js'; /*7*/
+import { createPlanner, endlessDifficulty, endlessCruise } from './endlessLogic.js'; /*11*/
 
 export function createSpawner({ obstacles, traffic, powerups, ramps, levelManager }) {
   // Ramp, a barricade to jump, coins after the landing. Returns how far past z the pattern reaches.
@@ -38,9 +39,24 @@ export function createSpawner({ obstacles, traffic, powerups, ramps, levelManage
     return 0;
   }
 
+  // Endless Drive: rows come from the fair-pattern planner (open lane + reaction gap guaranteed, see endlessLogic.js)
+  const planner = createPlanner();
+  function updateEndless(level) {
+    const dd = endlessDifficulty(S.pz);
+    while (S.spawnZ < S.pz + SPAWN_AHEAD) {
+      const z = S.spawnZ, row = planner.next(z, { pz: S.pz, speed: Math.max(S.speed, endlessCruise(z)) });
+      if (row.kind === 'coins') { const x = laneX(row.open); for (let i = 0; i < 8; i++) powerups.addCoin(x, z + i * 2.4); }
+      else if (row.kind === 'obstacle') row.lanes.forEach(l => (Math.random() < 0.5 ? obstacles.addBarricade : obstacles.addCones)(laneX(l), z));
+      else if (row.kind === 'traffic') row.lanes.forEach((l, i) => traffic.addTraffic(laneX(l), z + i * 3));
+      else if (row.kind === 'pickup') powerups.spawn(pickPowerup(Math.random(), { hearts: S.hearts, maxHearts: S.maxHearts || MAX_HEARTS, baseMax: level.maxHealth, progress: dd.ramp }), laneX(row.open), z);
+      S.spawnZ += row.gap;
+    }
+  }
+
   function update() {
     const level = levelManager.active;
     if (!level) return;
+    if (level.endless) { updateEndless(level); return; }
     const L = level.length, ramp = rampFactor(level, clamp(S.pz / L, 0, 1));
     while (S.spawnZ < S.pz + SPAWN_AHEAD && S.spawnZ < L - 50) {
       const extra = spawnPattern(S.spawnZ, ramp);

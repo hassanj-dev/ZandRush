@@ -1,0 +1,22 @@
+/* achscreens.css - Phase 10.5 Achievements + Daily Challenges screens. Loaded after achievements.css. */
+
+/* ---------- Phase 10.5: Achievements + Daily Challenges screens ---------- */
+.ach-screen { gap: var(--s-4); background: linear-gradient(180deg, rgba(11, 20, 35, .92), rgba(11, 20, 35, .98)); }
+.ach__head { display: flex; align-items: center; gap: var(--s-3); }
+.ach__head .btn { margin-top: 0; }
+.ach__head .screen__title { flex: 1; }
+.ach__body { flex: 1; min-height: 0; width: min(60rem, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: var(--s-4); }
+.ach__summary { display: flex; flex-direction: column; gap: var(--s-2); }
+.ach__summary p { margin: 0; }
+.ach__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--s-3); }
+.ach-card { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-4); }
+.ach-card__ico { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; color: var(--text-2); background: var(--surface-2); }
+.ach-card__ico .ic { width: 1.4rem; height: 1.4rem; }
+.ach-card.is-done .ach-card__ico { color: var(--success); background: var(--success-bg); }
+.ach-card__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s-1); }
+.ach-card__txt h3 { font: 700 var(--fs-md)/1.2 var(--font-display); }
+.ach-card__txt p { margin: 0; }
+.ach-card__prog { font: 600 var(--fs-xs)/1.3 var(--font-body); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.daily__note { margin: 0; text-align: center; }
+.menu-extra { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); margin-top: var(--s-2); }
+.menu-extra .btn { margin-top: 0; }

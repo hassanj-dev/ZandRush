@@ -18,8 +18,9 @@ import { applyPickup, tickPowers, absorbHit, boostAdd, trafficVz } from '../worl
 import { createTracker } from '../campaign/MissionTracker.js'; /*7B*/
 import { buildResults, claimInput, summaryLines } from '../campaign/MissionResults.js';
 import { COIN_STREAK, onCoin, driftComboGain } from './comboLogic.js'; /*6C*/
+import { endlessCruise, endlessRamp, endlessBonus } from '../world/endlessLogic.js'; /*11*/
 
-export function createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles, rewards }) {
+export function createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles, rewards, achievements, challenges, endlessStore }) {
   const { scene, camera, sun, headlight } = engine;
   const W = weather.W;
 
@@ -38,6 +39,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
   const shakeOff = new THREE.Vector3();
 
   const levelLength = () => (levelManager.active ? levelManager.active.length : 0);
+  const isEndless = () => !!(levelManager.active && levelManager.active.endless);   // Phase 11: no finish line, difficulty from distance
   const tracker = createTracker();                            // per-run mission counters (7.6)
   let runToken = 0, lastResults = null;                       // RewardManager claim token + last results object (7.8)
 
@@ -198,13 +200,24 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     if (S.drifting) endDrift();
     tracker.stop();
     S.state = won ? 'win' : 'over';
-    const finalScore = Math.floor(S.score), isBest = finalScore > best;
+    const finalScore = Math.floor(S.score), isBest = !isEndless() && finalScore > best;   // endless keeps its own bests (EndlessStore)
     if (isBest) { best = finalScore; try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {} }
     hud.updateBest(best);
     const res = buildResults({ level: levelManager.active, won, stats: tracker.snapshot(), score: finalScore, reason: won ? 'finished' : 'destroyed' });
     res.bestScore = best; res.newBest = isBest;                // (legacy global best until Phase 9 shows per-mission bests)
     res.payout = rewards && runToken ? rewards.claim(runToken, claimInput(res)) : null;   // pays exactly once per token
     runToken = 0; lastResults = res;
+    if (isEndless()) {                                         // Phase 11: distance bonus + own bests
+      const dist = Math.floor(S.pz), bonus = endlessBonus(dist);
+      if (bonus > 0 && rewards) { rewards.earn(bonus); if (res.payout) { res.payout.coins += bonus; res.payout.parts.push({ label: 'Distance bonus', coins: bonus }); } }
+      res.endless = { distance: dist, bonus, records: endlessStore ? endlessStore.record({ score: finalScore, distance: dist }) : null };   // record() also saves
+    }
+    if (achievements || challenges) {                          // Phase 10: after rewards.claim(), so progress already knows the mission is done
+      const lv = levelManager.active, snap = tracker.snapshot();
+      const run = { ...res, boostTime: snap.boostTime, hearts: S.hearts, maxHearts: S.maxHearts, length: lv.length, levelId: lv.id, biomes: lv.segments.map(s => s.biome) };
+      const a = achievements ? achievements.recordRun(run) : { unlocked: [] }, c = challenges ? challenges.recordRun(run) : { completed: [] };
+      res.unlocked = a.unlocked; res.challengesDone = c.completed;   // available to the result screen
+    }
     if (won) { winT = 0; winWave = 0; particles.burstConfetti(90, env.finishH, levelLength()); hud.toast('\u{1F3C1} FINISH!', 2200); }
     hud.hideCombo(); hud.clearPowers();
     hud.setEnd(won ? 'DELIVERED! \u{1F3C1}' : 'GAME OVER', summaryLines(res).join('<br>') + (isBest ? '<br>New best score!' : ''));
@@ -270,6 +283,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
       // nitro: Shift / NITRO button burns the meter; S.boost is the boost timer (also set by pickups)
       const nt = stepNitro(S.nitro, S.boost, input.getNitro(), dt);
       S.nitro = nt.meter; S.boost = nt.boost;
+      if (S.boost > 0) tracker.boost(dt);
 
       // handbrake: grip loss only on the ground above DRIFT.minSpeed; it is a scoring "slide" once the car moves sideways
       const air = !S.grounded;
@@ -282,7 +296,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
       } else if (sliding) {
         S.speed = driftDrag(S.speed, dt);                      // sliding scrubs speed instead of re-accelerating
       } else {
-        const cruise = BASE_SPEED + (MAX_SPEED - BASE_SPEED) * clamp(S.pz / L, 0, 1);
+        const cruise = isEndless() ? endlessCruise(S.pz) : BASE_SPEED + (MAX_SPEED - BASE_SPEED) * clamp(S.pz / L, 0, 1);
         const tgt = targetSpeed({ cruise, throttle, brake, boost: boostAdd(S), slowMul: S.hitSlow > 0 ? 0.55 : 1 }, vehicles.tuning.phys);
         S.speed = stepSpeed(S.speed, tgt, dt, { throttle, brake, forced: S.hitSlow > 0 }, vehicles.tuning.phys);
       }
@@ -355,10 +369,10 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
 
     if (playing) {
       spawner.update();
-      hud.setProgress(clamp(S.pz / L * 100, 0, 100));
+      hud.setProgress(isEndless() ? endlessRamp(S.pz) * 100 : clamp(S.pz / L * 100, 0, 100));
     }
     updateEntities(dt, playing);
-    if (playing && S.pz >= L) { hud.setProgress(100); endGame(true); }
+    if (playing && !isEndless() && S.pz >= L) { hud.setProgress(100); endGame(true); }
     if (playing) { hud.setWet(W.rain > 0.4); hud.perFrame(); }
 
     env.updateGround();

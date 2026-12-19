@@ -4,6 +4,7 @@ export const kmh = ms => Math.max(0, Math.round((Number(ms) || 0) * 3.6));
 // Objective strip. Coins first (until the mission target is met), then the delivery distance.
 export function objectiveInfo(level, s) {
   if (!level) return { label: '', value: '', coinsDone: false };
+  if (level.endless) return { label: 'Endless Drive', value: Math.floor(s.pz || 0) + ' m', coinsDone: false };
   const target = level.targetCoins || 0, left = Math.max(0, Math.round((level.length || 0) - (s.pz || 0)));
   if (target > 0 && s.coins < target) return { label: `Collect ${target} coins`, value: `${s.coins}/${target}`, coinsDone: false };
   return { label: 'Reach the delivery point', value: `${left} m`, coinsDone: true };

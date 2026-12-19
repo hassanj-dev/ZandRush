@@ -27,6 +27,14 @@ import { createProgress } from './campaign/ProgressManager.js';
 import { createRewards } from './campaign/RewardManager.js';
 import { createVehicleStore } from './systems/VehicleStore.js';
 import { createVehicleManager } from './game/VehicleManager.js';
+import { createAchievements } from './campaign/AchievementSystem.js';
+import { createChallenges } from './campaign/ChallengeSystem.js';
+import { createAchievementToast } from './ui/AchievementToast.js';
+import { createAchievementsScreen } from './ui/AchievementsScreen.js';
+import { createDailyScreen } from './ui/DailyScreen.js';
+import { ENDLESS_ID, ENDLESS_LEVEL } from './world/endlessLogic.js';
+import { createEndlessStore } from './systems/EndlessStore.js';
+import { createEndlessResult } from './ui/EndlessResult.js';
 import { createLoadTracker, hookGLTFLoader, bindLoadingScreen } from './ui/LoadingScreen.js';
 import { createScreenData } from './ui/screenLogic.js';
 import { createCampaignScreen } from './ui/CampaignScreen.js';
@@ -57,7 +65,7 @@ function bootGuard() {
 
 function boot() {
   try { localStorage.removeItem('desertRacerMute'); } catch (e) {}   // legacy sound preference, removed in Phase 2
-  const levelManager = createLevelManager(LEVELS);
+  const levelManager = createLevelManager([...LEVELS, ENDLESS_LEVEL]);   // endless is a level object too, but not part of the campaign list
   if (!levelManager.get(1)) { showFatal('Level data is invalid: ' + levelManager.problems.join('; ')); return; }
 
   // Temporary dev launcher: ?level=N starts level N as soon as the models are loaded.
@@ -85,12 +93,19 @@ function boot() {
   const saveSys = createSaveSystem(storage); saveSys.load();
   const progress = createProgress({ saveSys, levels: LEVELS });
   const rewards = createRewards({ saveSys, progress });
+  const toasts = createAchievementToast();                    // Phase 10
+  const achievements = createAchievements({ saveSys, rewards, progress, levelIds: LEVELS.map(l => l.id),
+    onUnlock: list => toasts.show(list.map(d => ({ kicker: 'Achievement unlocked', title: d.name, sub: '+' + d.reward + ' coins', icon: d.icon }))) });
+  const challenges = createChallenges({ saveSys, rewards,
+    onComplete: list => toasts.show(list.map(c => ({ kicker: 'Daily challenge complete', title: c.title, sub: '+' + c.reward + ' coins', icon: 'star' }))) });
+  achievements.check({ silent: true });                       // saves made before Phase 10 unlock retroactively, without a toast at boot
   const vstore = createVehicleStore({ saveSys, rewards, progress });
   const vehicles = createVehicleManager({ engine, store: vstore, state: S });
 
   let game;                                                   // input needs game.start, game needs input
   const input = createInput({ onStart: () => game.start() });
-  game = createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles, rewards });
+  const endlessStore = createEndlessStore({ saveSys });
+  game = createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles, rewards, achievements, challenges, endlessStore });
   const loop = createGameLoop({ engine, game, hud });
 
   // ---- Phase 9.4-9.6: campaign map, Mission Complete, Game Over ----
@@ -121,7 +136,28 @@ function boot() {
   const baseUpdate = game.update;
   game.update = dt => { baseUpdate(dt); garagePreview.tick(dt); };                    // garage camera/spin runs after the game update
   const baseFlash = hud.flashRed;
-  hud.flashRed = () => { baseFlash(); settings.vibrate(60); };                        // haptic on hit (off unless enabled in Settings)
+  hud.flashRed = () => { baseFlash(); settings.vibrate(60); };
+
+  // ---- Phase 10.5: Achievements + Daily Challenges screens ----
+  const closeToMenu = () => { const m = menuId(); if (m) ui.home(m); else ui.clear(); };
+  const achScreen = createAchievementsScreen({ ui, achievements, onBack: closeToMenu });
+  const dailyScreen = createDailyScreen({ ui, challenges, onBack: closeToMenu });
+  // ---- Phase 11: Endless Drive ----
+  const leaveEndless = () => {                                                      // back to the start card / menu, with a campaign mission selected again
+    S.levelId = progress.nextAvailable(); game.loadActive(S.levelId); idle(); endlessResult.hide();
+    const m = menuId(); if (m) ui.home(m); else { ui.clear(); $('menu').classList.remove('hidden'); }
+  };
+  const startEndless = () => { ui.clear(); game.start(ENDLESS_ID); };
+  const endlessResult = createEndlessResult({ ui, onRetry: startEndless, onMenu: leaveEndless });
+  const campaignShowEnd = hud.showEnd, campaignHideEnd = hud.hideEnd;
+  hud.showEnd = () => (S.levelId === ENDLESS_ID ? endlessResult.show(game.getResults()) : campaignShowEnd());
+  hud.hideEnd = () => { campaignHideEnd(); endlessResult.hide(); };
+  const endlessBtn = $('endlessBtn');                                              // disabled until the models are loaded
+  if (endlessBtn) endlessBtn.addEventListener('click', () => { endlessBtn.blur(); startEndless(); });
+
+  const achBtn = $('achBtn'), dailyBtn = $('dailyBtn');                              // buttons on the old start card (a real main menu can call .open() too)
+  if (achBtn) achBtn.addEventListener('click', () => { achBtn.blur(); achScreen.open(); });
+  if (dailyBtn) dailyBtn.addEventListener('click', () => { dailyBtn.blur(); dailyScreen.open(); });                        // haptic on hit (off unless enabled in Settings)
 
   $('playBtn').addEventListener('click', () => game.start());
   $('restartBtn').addEventListener('click', () => game.start());
@@ -130,7 +166,7 @@ function boot() {
   engine.applyQuality(engine.qLevel);                         // also fires the rain draw-range listener
   loop.start();
 
-  loadModels().then(() => { game.onModelsReady(); loading.finish(); if (devLevel) game.start(devLevel); }).catch(err => {
+  loadModels().then(() => { game.onModelsReady(); loading.finish(); if (endlessBtn) endlessBtn.disabled = false; if (devLevel) game.start(devLevel); }).catch(err => {
     console.error(err);
     showFatal(err.message + '. Make sure you run a local server (python -m http.server 8000) and that the models/ folder is intact.');
   });
@@ -138,6 +174,9 @@ function boot() {
   // Dev helpers: open the page with ?debug, then use __dbg in the console.
   if (/[?&]debug/.test(location.search)) {
     window.__dbg = {
+      endless: () => startEndless(), endlessBest: () => endlessStore.get(),
+      achScreen: () => achScreen.open(), dailyScreen: () => dailyScreen.open(),
+      achievements: () => achievements.list(), challenges: () => challenges.today(), bump: (k, n = 1) => achievements.add(k, n),   // dev (Phase 10)
       garage: () => garage.open(), settings: () => settingsScreen.open(), prefs: () => settings.get(), vstore, garageData,
       screens: () => ({ nodes: screenData.nodes(), last: screenData.resultView(game.getResults()) }),
       campaign: () => campaign.open(),
