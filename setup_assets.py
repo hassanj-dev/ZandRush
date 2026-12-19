@@ -1,6 +1,6 @@
-"""Desert Racer asset setup (Windows / Mac / Linux).
+﻿"""Desert Delivery asset setup (Windows / Mac / Linux).
 
-Usage, from the game folder (where index.html, game.js, style.css are):
+Usage, from the game folder (where index.html and style.css are):
     python setup_assets.py                 # zips are in this same folder
     python setup_assets.py "C:\\path\\to\\zips"
 """
@@ -12,7 +12,6 @@ import zipfile
 SRC = sys.argv[1] if len(sys.argv) > 1 else "."
 OUT = os.getcwd()
 os.makedirs(os.path.join(OUT, "models"), exist_ok=True)
-os.makedirs(os.path.join(OUT, "audio"), exist_ok=True)
 
 MODELS = {
     "kenney_watercraft-pack": ("wc", [
@@ -35,22 +34,11 @@ MODELS = {
         "animal-crab", "animal-penguin", "animal-bunny"]),
 }
 
-SOUNDS = [
-    ("kenney_impact-sounds", "impactMetal_heavy_000", "hit"),
-    ("kenney_impact-sounds", "impactWood_heavy_000", "smash"),
-    ("kenney_impact-sounds", "impactBell_heavy_000", "nitro"),
-    ("kenney_impact-sounds", "impactGlass_light_000", "coin"),
-    ("kenney_interface-sounds", "confirmation_001", "power"),
-    ("kenney_interface-sounds", "click_001", "click"),
-    ("kenney_interface-sounds", "error_001", "error"),
-    ("kenney_interface-sounds", "bong_001", "weather"),
-]
-
 
 def open_zip(name):
     p = os.path.join(SRC, name + ".zip")
     if not os.path.isfile(p):
-        # 2_0 aur 2.0 dono naam chalte hain
+        # 2_0 and 2.0 are both used in zip names
         alt = os.path.join(SRC, name.replace("_2_0", "_2.0").replace("_1_0", "_1.0") + ".zip")
         if os.path.isfile(alt):
             p = alt
@@ -86,16 +74,5 @@ for zipname, (prefix, names) in MODELS.items():
             print("  missing:", zipname, m)
     print("OK ", zipname)
 
-for zipname, sname, dest in SOUNDS:
-    z = open_zip(zipname)
-    if not z:
-        continue
-    member = find(z, sname + ".ogg")
-    if member:
-        extract(z, member, os.path.join(OUT, "audio", dest + ".ogg"))
-    else:
-        print("  missing sound:", sname)
-
-print("Done. models/: %d files, audio/: %d files" % (
-    len(os.listdir(os.path.join(OUT, "models"))), len(os.listdir(os.path.join(OUT, "audio")))))
-print("NOTE: car models (hatchback-sports, race, delivery, van, sedan, taxi, suv, cone) models/ mein pehle se hone chahiye.")
+print("Done. models/: %d files" % len(os.listdir(os.path.join(OUT, "models"))))
+print("NOTE: car models (hatchback-sports, race, delivery, van, sedan, taxi, suv, cone) must already be in models/.")

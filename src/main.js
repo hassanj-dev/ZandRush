@@ -31,6 +31,7 @@ function bootGuard() {
 }
 
 function boot() {
+  try { localStorage.removeItem('desertRacerMute'); } catch (e) {}   // legacy sound preference, removed in Phase 2
   const engine = createEngine();
   const hud = createHUD();
   const env = createEnvironment(engine);
@@ -73,3 +74,4 @@ function boot() {
 }
 
 if (bootGuard()) boot();
+

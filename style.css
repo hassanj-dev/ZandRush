@@ -1,4 +1,4 @@
-/* Desert Racer UI — flat, chunky, Kenney-UI-style panels and buttons (pure CSS, no image files needed) */
+﻿/* Desert Racer UI â€” flat, chunky, Kenney-UI-style panels and buttons (pure CSS, no image files needed) */
 :root {
   --ink: #17304f;
   --panel: #2b4a73;
@@ -100,15 +100,6 @@ html, body {
   70%  { opacity: 1; transform: translateY(-14px) scale(1); }
   100% { opacity: 0; transform: translateY(-34px) scale(1); }
 }
-
-/* round sound button */
-.roundBtn {
-  position: fixed; z-index: 5; left: calc(env(safe-area-inset-left, 0px) + 12px); bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
-  width: 46px; height: 46px; border-radius: 50%; font: inherit; font-size: 22px; line-height: 1; color: #fff; cursor: pointer;
-  background: linear-gradient(var(--blue), var(--blue-d)); border: 3px solid #fff; border-bottom-width: 6px; padding: 0;
-  box-shadow: 0 3px 0 rgba(0,0,0,.25); text-shadow: 0 2px 0 rgba(0,0,0,.3);
-}
-.roundBtn:active { transform: translateY(3px); border-bottom-width: 3px; }
 
 /* ---------- touch buttons ---------- */
 #touch {
