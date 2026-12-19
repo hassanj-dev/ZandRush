@@ -197,6 +197,9 @@ export function createEnvironment(engine) {
     road.position.z = Math.floor(S.pz / TEX_LEN) * TEX_LEN;
   }
 
-  Object.assign(env, { ground, road, groundMat, roadMat, finishFallback, placeFinishGate, clearScenery, updateScenery, updateGround });
+  function warpScenery(z) { clearScenery(); nextBand = Math.floor((z - KEEP_BEHIND) / BAND); }
+
+  Object.assign(env, { warpScenery, ground, road, groundMat, roadMat, finishFallback, placeFinishGate, clearScenery, updateScenery, updateGround });
   return env;
 }
+

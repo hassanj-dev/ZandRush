@@ -1,0 +1,84 @@
+﻿// HUD.js - DOM view for the current (old-style) HUD. Reads S, imports no game logic.
+// Phase 9 replaces this file; GameManager only calls the methods returned below.
+import { $ } from '../utils.js';
+import { MAX_HEARTS, COMBO_TIME, BIOME_SEQ } from '../config/GameConfig.js';
+import { S, mult } from '../game/GameState.js';
+
+const BIOME_ICONS = { desert: '\u{1F335}', green: '\u{1F333}', jungle: '\u{1F334}', sea: '\u{1F309}' };
+
+export function createHUD() {
+  let toastTimer, lastScoreShown = -1, lastPow = '';
+
+  function toast(text, ms = 1200) {
+    const t = $('toast'); t.textContent = text; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+  }
+  function pop(text) {
+    const p = $('pop'); p.textContent = text; p.classList.remove('go'); void p.offsetWidth; p.classList.add('go');
+  }
+  function flashRed() { const f = $('flash'); f.classList.add('on'); void f.offsetWidth; f.classList.remove('on'); }
+
+  function updateHearts() {
+    let h = '';
+    for (let i = 0; i < MAX_HEARTS; i++) h += `<span class="heart${i < S.hearts ? '' : ' lost'}">\u2764\uFE0F</span>`;
+    $('hearts').innerHTML = h;
+  }
+  function updateCoins() { $('coinCount').textContent = S.coins; }
+  function updateBest(best) { $('best').textContent = best ? 'Best score: ' + best : ''; }
+  function updateCombo() {
+    const el = $('combo');
+    if (S.combo >= 2) { el.classList.add('show'); $('comboText').textContent = `COMBO \u00D7${mult()}  (${S.combo})`; }
+    else el.classList.remove('show');
+  }
+  function hideCombo() { $('combo').classList.remove('show'); }
+  function clearPowers() { $('powers').innerHTML = ''; lastPow = ''; }
+  function setWeatherTag(text) { $('weatherTag').textContent = text; }
+  function setProgress(pct) { $('progressFill').style.width = pct + '%'; }
+
+  function perFrame() {
+    const s = Math.floor(S.score);
+    if (s !== lastScoreShown) { lastScoreShown = s; $('scoreVal').textContent = s; }
+    if (S.combo >= 2) $('comboFill').style.width = (S.comboT / COMBO_TIME * 100) + '%';
+    const parts = [];
+    if (S.boost > 0) parts.push(`\u{1F525} NITRO ${S.boost.toFixed(1)}s`);
+    if (S.magnet > 0) parts.push(`\u{1F9F2} MAGNET ${S.magnet.toFixed(1)}s`);
+    const str = parts.map(p => `<span>${p}</span>`).join('');
+    if (str !== lastPow) { lastPow = str; $('powers').innerHTML = str; }
+  }
+
+  function buildRoute(BIOMES) {
+    const css = c => c.getStyle(), n = BIOME_SEQ.length, el = $('route');
+    el.innerHTML = '';
+    BIOME_SEQ.forEach((b, i) => {
+      const e = BIOMES[b].clear, d = document.createElement('div');
+      d.className = 'stop'; d.style.setProperty('--i', i);
+      d.innerHTML = `<div class="pic" style="background:linear-gradient(${css(e.sky)} 0 55%, ${css(e.water || e.ground)} 55% 100%)"><span>${BIOME_ICONS[b]}</span></div><div class="nm">${BIOMES[b].label.replace(/^\S+\s+/, '')}</div>`;
+      el.appendChild(d);
+      if (i < n - 1) { const a = document.createElement('div'); a.className = 'arrow'; a.textContent = '\u203A'; el.appendChild(a); }
+    });
+    const stops = BIOME_SEQ.map((b, i) => { const e = BIOMES[b].clear; return `${css(e.water || e.ground)} ${i / n * 100}% ${(i + 1) / n * 100}%`; });
+    $('progress').style.background = `linear-gradient(to right, ${stops.join(',')})`;
+  }
+
+  // run reset: counters, powers, progress
+  function reset() {
+    lastScoreShown = -1; lastPow = '';
+    updateHearts(); updateCoins(); updateCombo();
+    $('powers').innerHTML = ''; setProgress(0);
+  }
+
+  // overlays / buttons
+  const hideMenu = () => $('menu').classList.add('hidden');
+  const hideEnd = () => $('end').classList.add('hidden');
+  const showEnd = () => $('end').classList.remove('hidden');
+  const setEnd = (title, html) => { $('endTitle').textContent = title; $('endText').innerHTML = html; };
+  const touchShow = on => $('touch').classList.toggle('show', on);
+  const setReady = () => { $('playBtn').disabled = false; $('playBtn').textContent = 'PLAY'; };
+  const setDirButtons = dir => { $('btnL').classList.toggle('on', dir < 0); $('btnR').classList.toggle('on', dir > 0); };
+
+  return {
+    toast, pop, flashRed, updateHearts, updateCoins, updateBest, updateCombo, hideCombo, clearPowers,
+    setWeatherTag, setProgress, perFrame, buildRoute, reset,
+    hideMenu, hideEnd, showEnd, setEnd, touchShow, setReady, setDirButtons
+  };
+}

@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -12,10 +12,10 @@
 
   <div id="hud">
     <div id="left">
-      <div id="coins"><span class="ico">🪙</span><span id="coinCount">0</span></div>
-      <div id="score">⭐ <span id="scoreVal">0</span></div>
+      <div id="coins"><span class="ico">&#x1FA99;</span><span id="coinCount">0</span></div>
+      <div id="score">&#x2B50; <span id="scoreVal">0</span></div>
     </div>
-    <div id="progress"><div id="progressFill"></div><span class="flag">🏁</span></div>
+    <div id="progress"><div id="progressFill"></div><span class="flag">&#x1F3C1;</span></div>
     <div id="hearts"></div>
   </div>
 
@@ -24,20 +24,19 @@
   <div id="powers"></div>
   <div id="toast"></div>
   <div id="pop"></div>
-  <button id="muteBtn" class="roundBtn" aria-label="Sound on/off (M)">🔊</button>
 
   <div id="touch">
-    <div id="btnL">◀</div>
-    <div id="btnR">▶</div>
+    <div id="btnL">&#x25C0;</div>
+    <div id="btnR">&#x25B6;</div>
   </div>
 
   <div id="menu" class="overlay">
     <div class="card">
       <h1>Desert Racer</h1>
       <div id="route"></div>
-      <p>Steer with <b>← →</b> / <b>A D</b>, or hold the left/right side of the screen.<br>
-         Grab coins, 🔥 nitro and 🧲 magnets. Pass close to traffic for combos!<br>
-         Rain makes the road slippery, and don't scrape the bridge rails. <b>M</b> = sound on/off.</p>
+      <p>Steer with <b>&larr; &rarr;</b> / <b>A D</b>, or hold the left/right side of the screen.<br>
+         Grab coins, &#x1F525; nitro and &#x1F9F2; magnets. Pass close to traffic for combos!<br>
+         Rain makes the road slippery, and don't scrape the bridge rails.</p>
       <button id="playBtn" class="btn" disabled>Loading...</button>
       <p id="best" class="small"></p>
     </div>
@@ -53,6 +52,14 @@
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-  <script src="game.js"></script>
+  <script>
+    // Module scripts cannot load from file://, so main.js could never show this itself.
+    if (location.protocol === 'file:') {
+      var d = document.createElement('div'); d.id = 'fatal';
+      d.textContent = 'Open this game through a local server (not by double-clicking the file). Run: python -m http.server 8000 in this folder, then visit http://localhost:8000';
+      document.body.appendChild(d);
+    }
+  </script>
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>
