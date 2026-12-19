@@ -1,0 +1,743 @@
+﻿
+## src\main.js
+
+// main.js - entry point. Guards, then builds and wires everything (one owner per resource).
+import { $, showFatal } from './utils.js';
+import { FIRST_OBSTACLE_Z } from './config/GameConfig.js';
+import { LEVELS } from './config/levels.js';
+import { createLevelManager } from './campaign/LevelManager.js';
+import { createEngine } from './Engine.js';
+import { loadModels } from './ModelLibrary.js';
+import { S } from './game/GameState.js';
+import { createEntityStore } from './world/EntityStore.js';
+import { createEnvironment } from './world/EnvironmentManager.js';
+import { createSea } from './world/SeaSystem.js';
+import { createPowerUps } from './world/PowerUpManager.js';
+import { createObstacles } from './world/ObstacleManager.js';
+import { createRamps } from './world/RampManager.js';
+import { createTraffic } from './world/TrafficManager.js';
+import { createSpawner } from './world/Spawner.js';
+import { createWeather } from './world/WeatherSystem.js';
+import { createParticles } from './systems/ParticleSystem.js';
+import { createInput } from './InputManager.js';
+import { createHUD } from './ui/HUD.js';
+import { mountIcons } from './ui/icons.js'; /*8*/
+import { createUIManager } from './ui/UIManager.js';
+import { createGame } from './game/GameManager.js';
+import { createGameLoop } from './game/GameLoop.js';
+import { createSaveSystem } from './systems/SaveSystem.js'; /*6C*/
+import { createProgress } from './campaign/ProgressManager.js';
+import { createRewards } from './campaign/RewardManager.js';
+import { createVehicleStore } from './systems/VehicleStore.js';
+import { createVehicleManager } from './game/VehicleManager.js';
+import { createLoadTracker, hookGLTFLoader, bindLoadingScreen } from './ui/LoadingScreen.js';
+const loadTracker = createLoadTracker();
+hookGLTFLoader(THREE, loadTracker);          // must run before models start loading
+const loading = bindLoadingScreen(loadTracker);
+
+function bootGuard() {
+  if (location.protocol === 'file:') {
+    showFatal('Open this game through a local server (not by double-clicking the file). Run: python -m http.server 8000 in this folder, then visit http://localhost:8000');
+    return false;
+  }
+  if (typeof THREE === 'undefined' || !THREE.GLTFLoader) {
+    showFatal('Could not load three.js (or GLTFLoader) from the CDN. Check your internet connection and reload.');
+    return false;
+  }
+  return true;
+}
+
+function boot() {
+  try { localStorage.removeItem('desertRacerMute'); } catch (e) {}   // legacy sound preference, removed in Phase 2
+  const levelManager = createLevelManager(LEVELS);
+  if (!levelManager.get(1)) { showFatal('Level data is invalid: ' + levelManager.problems.join('; ')); return; }
+
+  // Temporary dev launcher: ?level=N starts level N as soon as the models are loaded.
+  const lv = /[?&]level=(\d+)/.exec(location.search);
+  const devLevel = lv && levelManager.get(+lv[1]) ? +lv[1] : 0;
+  if (devLevel) S.levelId = devLevel;
+
+  const engine = createEngine();
+  mountIcons();                                               // SVG sprite for icon()
+  const ui = createUIManager();                               // screen registry + back-stack (screens are registered in Phase 9)
+  const hud = createHUD();
+  const env = createEnvironment(engine, levelManager);
+  const sea = createSea(engine);
+  const store = createEntityStore(engine.scene);
+  const powerups = createPowerUps({ store, renderer: engine.renderer });
+  const obstacles = createObstacles({ store, renderer: engine.renderer });
+  const ramps = createRamps({ store, renderer: engine.renderer });
+  const traffic = createTraffic({ store });
+  const spawner = createSpawner({ obstacles, traffic, powerups, ramps, levelManager });
+  const weather = createWeather({ engine, env, sea, hud, levelManager });
+  const particles = createParticles(engine);
+  let storage;                                                // save + vehicles (Phase 6). Blocked localStorage falls back to memory.
+  try { storage = window.localStorage; storage.getItem('desertDeliverySave'); }
+  catch (e) { const m = {}; storage = { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; }
+  const saveSys = createSaveSystem(storage); saveSys.load();
+  const progress = createProgress({ saveSys, levels: LEVELS });
+  const rewards = createRewards({ saveSys, progress });
+  const vstore = createVehicleStore({ saveSys, rewards, progress });
+  const vehicles = createVehicleManager({ engine, store: vstore, state: S });
+
+  let game;                                                   // input needs game.start, game needs input
+  const input = createInput({ onStart: () => game.start() });
+  game = createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles, rewards });
+  const loop = createGameLoop({ engine, game, hud });
+
+  $('playBtn').addEventListener('click', () => game.start());
+  $('restartBtn').addEventListener('click', () => game.start());
+
+  game.init();                                                // loads S.levelId and builds the route preview
+  engine.applyQuality(engine.qLevel);                         // also fires the rain draw-range listener
+  loop.start();
+
+  loadModels().then(() => { game.onModelsReady(); loading.finish(); if (devLevel) game.start(devLevel); }).catch(err => {
+    console.error(err);
+    showFatal(err.message + '. Make sure you run a local server (python -m http.server 8000) and that the models/ folder is intact.');
+  });
+
+  // Dev helpers: open the page with ?debug, then use __dbg in the console.
+  if (/[?&]debug/.test(location.search)) {
+    window.__dbg = {
+      ui,
+      god() { S.hearts = 99; hud.updateHearts(); },
+      power: id => game.givePower(id),                          // dev: apply a power-up now (nitro|mega|magnet|shield|slowmo|repair|life) /*7*/
+      drop: id => powerups.spawn(id, 0, S.pz + 25),             // dev: place a pickup 25 m ahead in the middle of the road
+      car(id) { const c = vehicles.equip(id); return { id: c.id, hitbox: [+c.hw.toFixed(2), +c.hd.toFixed(2)], tuning: vehicles.tuning }; },   // dev: ignores ownership
+      coins(n) { rewards.earn(n); return rewards.wallet; },
+      buy: id => vstore.buy(id), select: id => { const r = vstore.select(id); if (r.ok) vehicles.equipSelected(); return r; },
+      paint: hex => vehicles.setPaint(hex), wheels: id => vehicles.setWheels(id), trail: id => vehicles.setTrail(id),
+      results: () => game.getResults(),                            // dev: last mission results object /*7B*/
+      finish() { S.pz = levelManager.active ? levelManager.active.length : 0; },   // dev: jump to the finish line
+      warp(z) { store.clear(); env.warpScenery(z); S.pz = z; S.spawnZ = z + FIRST_OBSTACLE_Z; },
+      rain(on) { weather.wx.raining = !!on; weather.wx.wTimer = 999; weather.refreshTag(); },
+      jump() { const r = ramps.addRamp(0, S.pz + 40); obstacles.addBarricade(0, r.z + r.hd + 6); return { z: r.z, hw: r.hw, hd: r.hd, h: r.h }; },
+      counts: () => ({ sceneChildren: engine.scene.children.length, entities: store.entities.length, boats: sea.boatCount() }),
+      info: () => ({ state: S.state, level: S.levelId, pz: Math.round(S.pz), speed: +S.speed.toFixed(1), py: +S.py.toFixed(2), air: !S.grounded, hearts: S.hearts, coins: S.coins, score: Math.floor(S.score), combo: S.combo, nitro: Math.round(S.nitro), raining: weather.wx.raining, biome: weather.wx.curBiome, boats: sea.boatCount(), hitbox: [+S.hw.toFixed(2), +S.hd.toFixed(2)] })
+    };
+  }
+}
+
+if (bootGuard()) boot();
+
+
+## src\ui\HUD.js
+
+// HUD.js - DOM view for the current (old-style) HUD. Reads S, imports no game logic.
+// Phase 9 replaces this file; GameManager only calls the methods returned below.
+import { $ } from '../utils.js';
+import { COMBO_TIME } from '../config/GameConfig.js';
+import { S, mult } from '../game/GameState.js';
+import { activeChips } from '../world/powerLogic.js'; /*7*/
+import { ICONS } from '../config/powerups.js';
+
+const BIOME_ICONS = { desert: '\u{1F335}', green: '\u{1F333}', jungle: '\u{1F334}', sea: '\u{1F309}' };
+
+export function createHUD() {
+  let toastTimer, lastScoreShown = -1, lastPow = '', lastNitro = -1, lastDrift = null, lastWet = null;
+
+  function toast(text, ms = 1200) {
+    const t = $('toast'); t.textContent = text; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+  }
+  function pop(text) {
+    const p = $('pop'); p.textContent = text; p.classList.remove('go'); void p.offsetWidth; p.classList.add('go');
+  }
+  function flashRed() { const f = $('flash'); f.classList.add('on'); void f.offsetWidth; f.classList.remove('on'); }
+
+  function updateHearts() {
+    let h = '';
+    for (let i = 0; i < S.maxHearts; i++) h += `<span class="heart${i < S.hearts ? '' : ' lost'}">\u2764\uFE0F</span>`;
+    $('hearts').innerHTML = h;
+  }
+  function updateCoins() { $('coinCount').textContent = S.coins; }
+  function updateBest(best) { $('best').textContent = best ? 'Best score: ' + best : ''; }
+  function updateCombo() {
+    const el = $('combo');
+    if (S.combo >= 2) { el.classList.add('show'); $('comboText').textContent = `COMBO \u00D7${mult()}  (${S.combo})`; }
+    else el.classList.remove('show');
+  }
+  function hideCombo() { $('combo').classList.remove('show'); }
+  function clearPowers() { $('powers').innerHTML = ''; lastPow = ''; }
+  function setWeatherTag(text) { $('weatherTag').textContent = text; }
+  function setProgress(pct) { $('progressFill').style.width = pct + '%'; }
+
+  // status tags: only touch the DOM when the value changes
+  function setWet(on) { if (on !== lastWet) { lastWet = on; $('wetTag').classList.toggle('show', on); } }
+  function setDrift(on) { if (on !== lastDrift) { lastDrift = on; $('driftTag').classList.toggle('show', on); } }
+  function setNitro(v) {
+    const pct = Math.round(v);
+    if (pct === lastNitro) return;
+    lastNitro = pct; $('nitroFill').style.width = pct + '%';
+    $('nitroBar').classList.toggle('low', pct < 15);
+  }
+
+  function perFrame() {
+    const s = Math.floor(S.score);
+    if (s !== lastScoreShown) { lastScoreShown = s; $('scoreVal').textContent = s; }
+    if (S.combo >= 2) $('comboFill').style.width = (S.comboT / COMBO_TIME * 100) + '%';
+    setNitro(S.nitro); setDrift(S.drifting);
+    const str = activeChips(S).map(c => `<span style="border-color:${c.color}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="${c.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="${ICONS[c.icon]}"/></svg>${c.name} ${c.left.toFixed(1)}s</span>`).join('');
+    if (str !== lastPow) { lastPow = str; $('powers').innerHTML = str; }
+  }
+
+  // One tile per level segment; the progress bar gradient is proportional to segment length.
+  function buildRoute(BIOMES, level) {
+    const el = $('route'), css = c => c.getStyle();
+    el.innerHTML = '';
+    if (!level) return;
+    const segs = level.bounds, n = segs.length, total = level.length;
+    segs.forEach((seg, i) => {
+      const e = BIOMES[seg.biome].clear, d = document.createElement('div');
+      d.className = 'stop'; d.style.setProperty('--i', i);
+      d.innerHTML = `<div class="pic" style="background:linear-gradient(${css(e.sky)} 0 55%, ${css(e.water || e.ground)} 55% 100%)"><span>${BIOME_ICONS[seg.biome]}</span></div><div class="nm">${BIOMES[seg.biome].label.replace(/^\S+\s+/, '')}</div>`;
+      el.appendChild(d);
+      if (i < n - 1) { const a = document.createElement('div'); a.className = 'arrow'; a.textContent = '\u203A'; el.appendChild(a); }
+    });
+    const stops = segs.map(seg => { const e = BIOMES[seg.biome].clear; return `${css(e.water || e.ground)} ${seg.start / total * 100}% ${seg.end / total * 100}%`; });
+    $('progress').style.background = `linear-gradient(to right, ${stops.join(',')})`;
+  }
+
+  // run reset: counters, powers, progress
+  function reset() {
+    lastScoreShown = -1; lastPow = ''; lastNitro = -1; lastDrift = null; lastWet = null;
+    updateHearts(); updateCoins(); updateCombo();
+    $('powers').innerHTML = ''; setProgress(0);
+    setNitro(S.nitro); setDrift(false); setWet(false);
+  }
+
+  // overlays / buttons
+  const hideMenu = () => $('menu').classList.add('hidden');
+  const hideEnd = () => $('end').classList.add('hidden');
+  const showEnd = () => $('end').classList.remove('hidden');
+  const setEnd = (title, html) => { $('endTitle').textContent = title; $('endText').innerHTML = html; };
+  const touchShow = on => { $('touch').classList.toggle('show', on); $('actions').classList.toggle('show', on); };
+  const setReady = () => { $('playBtn').disabled = false; $('playBtn').textContent = 'PLAY'; };
+  const setDirButtons = dir => { $('btnL').classList.toggle('on', dir < 0); $('btnR').classList.toggle('on', dir > 0); };
+
+  return {
+    toast, pop, flashRed, updateHearts, updateCoins, updateBest, updateCombo, hideCombo, clearPowers,
+    setWeatherTag, setProgress, perFrame, buildRoute, reset, setWet, setDrift, setNitro,
+    hideMenu, hideEnd, showEnd, setEnd, touchShow, setReady, setDirButtons
+  };
+}
+
+
+## src\InputManager.js
+
+// InputManager.js - the ONLY owner of keyboard / touch / pointer listeners.
+import { $, clamp } from './utils.js';
+import { S } from './game/GameState.js';
+
+export function createInput({ onStart }) {
+  const keys = {};
+  const held = {};                                           // on-screen action buttons: accel | brake | hand | nitro
+  let touchDir = 0, touchId = null;
+  const isTouch = 'ontouchstart' in window || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  if (isTouch) { $('touch').classList.add('enabled'); $('actions').classList.add('enabled'); }
+
+  const getDir = () => clamp((keys.right ? 1 : 0) - (keys.left ? 1 : 0) + touchDir, -1, 1);
+  const getThrottle = () => !!(keys.up || held.accel);       // W / ArrowUp / GAS button
+  const getBrake = () => !!(keys.down || held.brake);        // S / ArrowDown / BRAKE button
+  const getHandbrake = () => !!(keys.hand || held.hand);     // Space / DRIFT button
+  const getNitro = () => !!(keys.nitro || held.nitro);       // Shift / NITRO button
+
+  const KEYMAP = {
+    ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+    ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+    Space: 'hand', ShiftLeft: 'nitro', ShiftRight: 'nitro'
+  };
+
+  window.addEventListener('keydown', e => {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+    const k = KEYMAP[e.code];
+    // handbrake / nitro only count while playing, so the Space that starts a run is not also a drift
+    if (k && (k !== 'hand' && k !== 'nitro' || S.state === 'play')) keys[k] = true;
+    if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat &&
+        (S.state === 'menu' || S.state === 'over' || S.state === 'win')) onStart();
+  });
+  window.addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
+
+  function releaseAll() {
+    keys.left = keys.right = keys.up = keys.down = keys.hand = keys.nitro = false;
+    touchDir = 0; touchId = null;
+    document.querySelectorAll('#actions .act').forEach(b => { held[b.dataset.act] = false; b.classList.remove('on'); });
+  }
+  window.addEventListener('blur', releaseAll);
+
+  // on-screen buttons are <button>s, so the screen-half steering below ignores their pointers
+  document.querySelectorAll('#actions .act').forEach(b => {
+    const act = b.dataset.act;
+    const on = e => { e.preventDefault(); held[act] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (err) {} };
+    const off = () => { held[act] = false; b.classList.remove('on'); };
+    b.addEventListener('pointerdown', on);
+    b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  });
+
+  const setTouch = e => { touchDir = e.clientX < window.innerWidth / 2 ? -1 : 1; };
+  window.addEventListener('pointerdown', e => {
+    if (S.state !== 'play' || e.target.closest('button')) return;
+    touchId = e.pointerId; setTouch(e);
+  });
+  window.addEventListener('pointermove', e => { if (e.pointerId === touchId) setTouch(e); });
+  const endTouch = e => { if (e.pointerId === touchId) { touchId = null; touchDir = 0; } };
+  window.addEventListener('pointerup', endTouch);
+  window.addEventListener('pointercancel', endTouch);
+
+  return { getDir, getThrottle, getBrake, getHandbrake, getNitro, reset: releaseAll, isTouch };
+}
+
+
+## src\ui\UIManager.js
+
+// UIManager.js - screen registry, show/hide transitions and a back-stack (logic in navigation.js).
+// Screens are plain elements; the manager adds .screen, toggles [hidden] + .is-open (CSS does the animation), and never
+// touches the 3D scene or game state. Nothing runs at import time: call createUIManager() after the DOM exists.
+// Esc / hardware-back is NOT handled here: InputManager owns all key listeners and should call ui.back().
+import { createNav } from './navigation.js';
+
+export function createUIManager({ doc = document, duration = 220 } = {}) {
+  const screens = new Map(), meta = {}, nav = createNav(meta), listeners = [];
+  let reduce = null;                                          // null = follow the OS, true/false = user setting
+  const prefersReduced = () => { try { const w = doc.defaultView; return !!(w && w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } };
+  const dur = () => (reduce === true || (reduce === null && prefersReduced()) ? 0 : duration);
+
+  function setOpen(s, on) {
+    clearTimeout(s.timer);
+    if (on) {
+      if (s.open) return;
+      s.open = true; s.el.hidden = false; s.el.setAttribute('aria-hidden', 'false');
+      void s.el.offsetWidth;                                  // reflow so the transition starts from the closed state
+      s.el.classList.add('is-open');
+      const f = s.el.querySelector('[data-autofocus]') || s.el.querySelector('button:not([disabled])');
+      if (f && f.focus) { try { f.focus({ preventScroll: true }); } catch (e) {} }
+      if (s.onShow) s.onShow();
+    } else {
+      if (!s.open) return;
+      s.open = false; s.el.classList.remove('is-open'); s.el.setAttribute('aria-hidden', 'true');
+      const d = dur();
+      if (d > 0) s.timer = setTimeout(() => { if (!s.open) s.el.hidden = true; }, d); else s.el.hidden = true;
+      if (s.onHide) s.onHide();
+    }
+  }
+  function run(diff) {
+    diff.closed.forEach(id => { const s = screens.get(id); if (s) setOpen(s, false); });
+    diff.opened.forEach(id => { const s = screens.get(id); if (s) setOpen(s, true); });
+    if (diff.changed) listeners.slice().forEach(fn => fn({ top: nav.top, stack: nav.stack }));
+    return diff.changed;
+  }
+  const known = id => { if (screens.has(id)) return true; console.warn('[ui] unknown screen "' + id + '"'); return false; };
+
+  // def: { id, el (element or element id), modal, onShow, onHide, onBack }. onBack() may return false to refuse going back.
+  function register(def) {
+    const el = typeof def.el === 'string' ? doc.getElementById(def.el) : def.el;
+    if (!el) { console.warn('[ui] screen "' + def.id + '" has no element'); return false; }
+    const s = { id: def.id, el, open: false, timer: 0, onShow: def.onShow, onHide: def.onHide, onBack: def.onBack };
+    el.classList.add('screen'); if (def.modal) el.classList.add('screen--modal');
+    el.hidden = true; el.setAttribute('aria-hidden', 'true');
+    el.addEventListener('click', e => {                         // declarative navigation: data-back / data-goto="screenId"
+      const b = e.target.closest && e.target.closest('[data-back],[data-goto]');
+      if (!b || !el.contains(b)) return;
+      if (b.hasAttribute('data-back')) api.back(); else api.show(b.getAttribute('data-goto'));
+    });
+    screens.set(def.id, s); meta[def.id] = { modal: !!def.modal };
+    return true;
+  }
+
+  const api = {
+    register,
+    show: id => known(id) && run(nav.push(id)),
+    replace: id => known(id) && run(nav.replace(id)),
+    home: id => known(id) && run(nav.home(id)),
+    hide: id => run(nav.remove(id)),
+    clear: () => run(nav.clear()),
+    back() {
+      const t = screens.get(nav.top);
+      if (t && t.onBack && t.onBack() === false) return false;   // the screen handles "back" itself (e.g. Pause = resume)
+      return run(nav.back());
+    },
+    current: () => nav.top,
+    stack: () => nav.stack,
+    canBack: () => nav.canBack,
+    has: id => screens.has(id),
+    isOpen: id => !!(screens.get(id) && screens.get(id).open),
+    onChange: fn => { listeners.push(fn); },
+    // true / false = user setting (Settings > Reduce motion), null = follow the OS
+    setReduceMotion(v) {
+      reduce = v === null || v === undefined ? null : !!v;
+      const d = doc.documentElement;
+      if (reduce === null) delete d.dataset.reduceMotion; else d.dataset.reduceMotion = String(reduce);
+    },
+    // Settings > UI scale (0.8 .. 1.25): everything sized in rem follows
+    setUiScale(v) {
+      const k = Math.min(1.25, Math.max(0.8, Number(v) || 1));
+      doc.documentElement.style.setProperty('--ui-scale', String(k));
+      return k;
+    }
+  };
+  return api;
+}
+
+
+## src\ui\navigation.js
+
+// navigation.js - pure back-stack logic for UI screens (no DOM): testable in Node.
+// meta = { id: { modal: true } }. A modal screen leaves the screen below it visible (pause over HUD, confirm over settings);
+// a non-modal screen hides everything below it. Every operation returns what changed: { opened[], closed[], top, changed }.
+export function createNav(meta = {}) {
+  let stack = [];
+  const isModal = id => !!(meta[id] && meta[id].modal);
+  const topOf = () => (stack.length ? stack[stack.length - 1] : null);
+  function visible() {
+    const out = [];
+    for (let i = stack.length - 1; i >= 0; i--) { out.push(stack[i]); if (!isModal(stack[i])) break; }
+    return out.reverse();
+  }
+  function apply(fn) {
+    const before = visible(), topBefore = topOf();
+    fn();
+    const after = visible(), top = topOf();
+    const opened = after.filter(i => !before.includes(i)), closed = before.filter(i => !after.includes(i));
+    return { opened, closed, top, changed: opened.length > 0 || closed.length > 0 || top !== topBefore };
+  }
+  return {
+    push: id => apply(() => { if (topOf() === id) return; stack = stack.filter(x => x !== id); stack.push(id); }),   // never duplicates an id
+    replace: id => apply(() => { stack.pop(); stack = stack.filter(x => x !== id); stack.push(id); }),
+    back: () => (stack.length < 2 ? { opened: [], closed: [], top: topOf(), changed: false } : apply(() => { stack.pop(); })),   // the root never pops
+    home: id => apply(() => { stack = [id]; }),
+    remove: id => apply(() => { stack = stack.filter(x => x !== id); }),
+    clear: () => apply(() => { stack = []; }),
+    visible,
+    get stack() { return [...stack]; },
+    get top() { return topOf(); },
+    get canBack() { return stack.length > 1; }
+  };
+}
+
+
+## style.css
+
+/* Desert Delivery - design system (Phase 8) + legacy HUD/menu restyle (replaced screen by screen in Phase 9).
+   Sections: 1 tokens | 2 base | 3 icons | 4 buttons | 5 cards | 6 pills | 7 bars + stars | 8 screens | 9 legacy HUD/menu */
+
+/* ---------- 1. tokens ---------- */
+:root {
+  --bg: #0B1423;  --surface: #17263A;  --surface-2: #20334C;
+  --primary: #FF873E;  --primary-hover: #FF9A5F;  --primary-press: #E8722B;
+  --success: #38D6B3;  --warning: #FFC857;  --danger: #F06464;
+  --text: #F4F7FC;  --text-2: #93A4BA;
+  --on-accent: #0B1423;                       /* dark text on filled accent buttons (white on orange fails contrast) */
+  --line: rgba(147, 164, 186, .22);  --scrim: rgba(11, 20, 35, .78);
+  --success-bg: rgba(56, 214, 179, .15);  --warning-bg: rgba(255, 200, 87, .15);  --danger-bg: rgba(240, 100, 100, .15);  --primary-bg: rgba(255, 135, 62, .15);
+
+  --font-display: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs-xs: .75rem; --fs-sm: .875rem; --fs-md: 1rem; --fs-lg: 1.25rem; --fs-xl: 1.75rem; --fs-2xl: 2.5rem;
+
+  --s-1: .25rem; --s-2: .5rem; --s-3: .75rem; --s-4: 1rem; --s-5: 1.5rem; --s-6: 2rem; --s-7: 3rem; --s-8: 4rem;   /* spacing scale */
+  --r-sm: .5rem; --r-md: .75rem; --r-lg: 1rem; --r-xl: 1.5rem; --r-pill: 999px;                                     /* radius scale */
+  --shadow-1: 0 2px 6px rgba(0, 0, 0, .28);  --shadow-2: 0 12px 32px rgba(0, 0, 0, .45);
+  --dur-fast: 120ms; --dur: 220ms; --dur-slow: 360ms;  --ease: cubic-bezier(.2, .8, .2, 1);
+
+  --ui-scale: 1;                               /* Settings > UI scale: everything in rem follows */
+  --sat: env(safe-area-inset-top, 0px);  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);  --sal: env(safe-area-inset-left, 0px);
+  --z-hud: 10; --z-screen: 50; --z-modal: 60; --z-fatal: 99;
+}
+
+/* ---------- 2. base ---------- */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { font-size: calc(16px * var(--ui-scale)); }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+  font-family: var(--font-body); font-weight: 500; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+h1, h2, h3, .display { font-family: var(--font-display); font-weight: 700; margin: 0; letter-spacing: .01em; }
+#game, #game canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.hidden, [hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.muted { color: var(--text-2); }
+.row { display: flex; align-items: center; gap: var(--s-3); }
+.col { display: flex; flex-direction: column; gap: var(--s-3); }
+.grow { flex: 1; }
+
+/* Reduce motion: user setting (html[data-reduce-motion="true"]) or the OS, unless the user explicitly set "false" */
+html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, html[data-reduce-motion="true"] *::after { animation: none !important; transition-duration: .01ms !important; }
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-reduce-motion="false"]) *, html:not([data-reduce-motion="false"]) *::before, html:not([data-reduce-motion="false"]) *::after { animation: none !important; transition-duration: .01ms !important; }
+}
+
+/* ---------- 3. icons (sprite in src/ui/icons.js) ---------- */
+.ic { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; }
+.ic--fill { fill: currentColor; }
+.ic--lg { width: 1.75em; height: 1.75em; }
+
+/* ---------- 4. buttons: default = primary. States: hover, pressed, focus-visible, disabled, loading ---------- */
+.btn {
+  --btn-bg: var(--primary); --btn-bg-h: var(--primary-hover); --btn-fg: var(--on-accent); --btn-edge: var(--primary-press);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 2.75rem; padding: 0 var(--s-5);
+  font: 600 var(--fs-md)/1 var(--font-display); letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; text-decoration: none;
+  color: var(--btn-fg); background: var(--btn-bg); border: 0; border-radius: var(--r-md); cursor: pointer; margin-top: var(--s-2);
+  box-shadow: 0 4px 0 var(--btn-edge), var(--shadow-1);
+  transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), background var(--dur-fast), opacity var(--dur-fast);
+}
+.btn:hover { background: var(--btn-bg-h); }
+.btn:active, .btn.is-pressed { transform: translateY(3px); box-shadow: 0 1px 0 var(--btn-edge), var(--shadow-1); }
+.btn:disabled, .btn[aria-disabled="true"] { background: var(--surface-2); color: var(--text-2); box-shadow: none; cursor: not-allowed; transform: none; opacity: .75; }
+.btn.is-loading { position: relative; color: transparent; pointer-events: none; }
+.btn.is-loading::after { content: ""; position: absolute; width: 1.1rem; height: 1.1rem; border: 3px solid var(--on-accent); border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+.btn--secondary { --btn-bg: var(--surface-2); --btn-bg-h: #2a4262; --btn-fg: var(--text); --btn-edge: #0f1b2c; }
+.btn--ghost { --btn-bg: transparent; --btn-bg-h: var(--surface-2); --btn-fg: var(--text); box-shadow: inset 0 0 0 2px var(--line); }
+.btn--ghost:active { box-shadow: inset 0 0 0 2px var(--line); }
+.btn--success { --btn-bg: var(--success); --btn-bg-h: #5fe3c6; --btn-edge: #23a88b; }
+.btn--warning { --btn-bg: var(--warning); --btn-bg-h: #ffd57f; --btn-edge: #d9a52f; }
+.btn--danger { --btn-bg: var(--danger); --btn-bg-h: #f58383; --btn-edge: #c84848; }
+.row .btn { margin-top: 0; }
+.btn--sm { min-height: 2.25rem; padding: 0 var(--s-4); font-size: var(--fs-sm); }
+.btn--lg { min-height: 3.5rem; padding: 0 var(--s-6); font-size: var(--fs-lg); border-radius: var(--r-lg); }
+.btn--block { display: flex; width: 100%; }
+.btn--icon { width: 2.75rem; padding: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- 5. cards ---------- */
+.card {
+  background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-lg);
+  padding: var(--s-5); box-shadow: var(--shadow-1);
+}
+.card--light { background: var(--surface-2); }
+.card--interactive { cursor: pointer; transition: transform var(--dur-fast) var(--ease), border-color var(--dur-fast), box-shadow var(--dur-fast); }
+.card--interactive:hover { transform: translateY(-2px); border-color: var(--primary); box-shadow: var(--shadow-2); }
+.card--interactive:active { transform: translateY(0); }
+.card.is-selected { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-bg), var(--shadow-2); }
+.card.is-locked { opacity: .55; filter: grayscale(.7); cursor: not-allowed; }
+.card.is-done { border-color: var(--success); }
+.card__title { font: 700 var(--fs-lg)/1.2 var(--font-display); }
+.card__meta { color: var(--text-2); font-size: var(--fs-sm); }
+
+/* ---------- 6. pills ---------- */
+.pill {
+  display: inline-flex; align-items: center; gap: var(--s-1); padding: .15rem .65rem; border-radius: var(--r-pill);
+  font: 600 var(--fs-xs)/1.4 var(--font-body); letter-spacing: .04em; text-transform: uppercase;
+  color: var(--text); background: var(--surface-2); border: 1px solid var(--line);
+}
+.pill--primary { color: var(--primary); background: var(--primary-bg); border-color: rgba(255, 135, 62, .4); }
+.pill--success { color: var(--success); background: var(--success-bg); border-color: rgba(56, 214, 179, .4); }
+.pill--warning { color: var(--warning); background: var(--warning-bg); border-color: rgba(255, 200, 87, .4); }
+.pill--danger { color: var(--danger); background: var(--danger-bg); border-color: rgba(240, 100, 100, .4); }
+.pill--solid { color: var(--on-accent); background: var(--primary); border-color: transparent; }
+.pill--lg { font-size: var(--fs-sm); padding: .3rem .9rem; }
+
+/* ---------- 7. progress bars + stars ----------  <div class="bar" style="--value:60"><div class="bar__fill"></div></div> */
+.bar { --value: 0; --bar-color: var(--primary); position: relative; height: .625rem; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-pill); overflow: hidden; }
+.bar__fill { height: 100%; width: calc(var(--value) * 1%); max-width: 100%; background: var(--bar-color); border-radius: inherit; transition: width var(--dur) var(--ease), background var(--dur-fast); }
+.bar--sm { height: .375rem; } .bar--lg { height: 1rem; }
+.bar--success { --bar-color: var(--success); } .bar--warning { --bar-color: var(--warning); } .bar--danger { --bar-color: var(--danger); }
+.bar--nitro .bar__fill { background: linear-gradient(90deg, var(--primary), var(--warning)); }
+.bar.is-low .bar__fill { background: var(--danger); }
+.bar--indeterminate .bar__fill { width: 40%; animation: barSlide 1.1s ease-in-out infinite; }
+@keyframes barSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+.stars { display: inline-flex; gap: var(--s-1); }
+.star { color: var(--surface-2); }
+.star.is-on { color: var(--warning); }
+.star.is-on .ic { fill: currentColor; }
+
+/* ---------- 8. screens (UIManager) ----------  <section id="x" class="screen" data-transition="slide-up"> */
+.screen {
+  position: fixed; inset: 0; z-index: var(--z-screen); display: flex; flex-direction: column; overflow: auto; background: var(--bg);
+  padding: calc(var(--sat) + var(--s-4)) calc(var(--sar) + var(--s-4)) calc(var(--sab) + var(--s-4)) calc(var(--sal) + var(--s-4));
+  opacity: 0; pointer-events: none; transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.screen[data-transition="slide-up"] { transform: translateY(1.5rem); }
+.screen[data-transition="slide-left"] { transform: translateX(1.5rem); }
+.screen[data-transition="scale"] { transform: scale(.96); }
+.screen.is-open { opacity: 1; transform: none; pointer-events: auto; }
+.screen--modal { z-index: var(--z-modal); background: var(--scrim); display: grid; place-items: center; }
+.screen__title { font-size: var(--fs-xl); }
+.screen__body { flex: 1; min-height: 0; }
+
+/* ---------- 9. legacy HUD / menu (kept working; each piece is replaced in Phase 9) ---------- */
+#hud {
+  position: fixed; left: 0; right: 0; top: 0; display: flex; align-items: flex-start; gap: 12px; z-index: var(--z-hud);
+  padding: calc(var(--sat) + 10px) calc(var(--sar) + 12px) 0 calc(var(--sal) + 12px);
+  pointer-events: none; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); font-family: var(--font-display); font-weight: 600;
+}
+#left { display: flex; flex-direction: column; gap: 6px; min-width: 96px; }
+#coins, #score, #hearts {
+  background: rgba(23, 38, 58, .88); border: 1px solid var(--line); border-radius: var(--r-md); padding: 3px 12px; white-space: nowrap; box-shadow: var(--shadow-1);
+}
+#coins { font-size: clamp(20px, 4.6vw, 28px); }
+#coins .ico { margin-right: 6px; }
+#score { font-size: clamp(14px, 3.6vw, 18px); color: var(--text-2); }
+#progress { flex: 1; max-width: 420px; margin: 8px auto 0; height: 14px; position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-pill); box-shadow: var(--shadow-1); }
+#progressFill { height: 100%; width: 0; background: rgba(244, 247, 252, .38); border-radius: var(--r-pill) 0 0 var(--r-pill); position: relative; }
+#progressFill::after { content: ""; position: absolute; right: -8px; top: -4px; width: 16px; height: 20px; border-radius: 50%; background: var(--primary); border: 3px solid var(--text); box-shadow: var(--shadow-1); }
+#progress .flag { position: absolute; right: -12px; top: -17px; font-size: 22px; }
+#hearts { margin-left: auto; font-size: clamp(18px, 4.2vw, 26px); }
+.heart { display: inline-block; margin-left: 2px; transition: transform var(--dur); }
+.heart.lost { filter: grayscale(1) brightness(.55); transform: scale(.8); }
+
+#weatherTag {
+  position: fixed; pointer-events: none; text-align: center; z-index: var(--z-hud); right: calc(var(--sar) + 12px); top: calc(var(--sat) + 62px);
+  font: 600 clamp(12px, 3.2vw, 15px)/1.5 var(--font-display); padding: 1px 12px; background: rgba(23, 38, 58, .85); border: 1px solid var(--line); border-radius: var(--r-pill);
+}
+#weatherTag:empty { display: none; }
+#toast {
+  position: fixed; left: 0; right: 0; top: 32%; text-align: center; pointer-events: none; z-index: var(--z-hud);
+  font: 700 clamp(40px, 11vw, 80px)/1 var(--font-display); letter-spacing: 2px; text-shadow: 0 4px 0 rgba(0, 0, 0, .35), 0 0 24px rgba(255, 135, 62, .55);
+  opacity: 0; transform: scale(.6); transition: opacity var(--dur), transform var(--dur-slow) var(--ease);
+}
+#toast.show { opacity: 1; transform: scale(1); }
+#flash { position: fixed; inset: 0; background: var(--danger); opacity: 0; pointer-events: none; transition: opacity .45s; z-index: var(--z-hud); }
+#flash.on { opacity: .4; transition: none; }
+#combo { position: fixed; left: 0; right: 0; text-align: center; pointer-events: none; z-index: var(--z-hud); top: calc(var(--sat) + 58px); font: 700 clamp(20px, 5vw, 28px)/1.2 var(--font-display); color: var(--warning); text-shadow: 0 2px 4px rgba(0, 0, 0, .6); opacity: 0; transition: opacity var(--dur); }
+#combo.show { opacity: 1; }
+#comboBar { width: 140px; height: 8px; margin: 4px auto 0; background: rgba(0, 0, 0, .45); border: 1px solid var(--line); border-radius: var(--r-pill); overflow: hidden; }
+#comboFill { height: 100%; width: 100%; background: var(--warning); }
+#powers { position: fixed; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; pointer-events: none; z-index: var(--z-hud); bottom: calc(var(--sab) + 22px); }
+#powers span { background: rgba(23, 38, 58, .92); border: 2px solid var(--line); border-radius: var(--r-pill); padding: 3px 14px; font: 600 15px/1.5 var(--font-display); text-shadow: none; }
+#pop { position: fixed; left: 0; right: 0; top: 46%; text-align: center; pointer-events: none; opacity: 0; z-index: var(--z-hud); font: 700 clamp(22px, 6vw, 36px)/1.1 var(--font-display); color: var(--warning); text-shadow: 0 3px 0 rgba(0, 0, 0, .4); }
+#pop.go { animation: popUp 1s ease-out; }
+@keyframes popUp {
+  0% { opacity: 0; transform: translateY(20px) scale(.6); } 15% { opacity: 1; transform: translateY(0) scale(1.1); }
+  70% { opacity: 1; transform: translateY(-14px) scale(1); } 100% { opacity: 0; transform: translateY(-34px) scale(1); }
+}
+
+/* touch steering buttons + action buttons */
+#touch { display: none; position: fixed; left: 0; right: 0; bottom: calc(var(--sab) + 70px); padding: 0 calc(var(--sar) + 18px) 0 calc(var(--sal) + 18px); justify-content: space-between; pointer-events: none; z-index: var(--z-hud); }
+#touch.enabled.show { display: flex; }
+#touch div { width: 66px; height: 66px; border-radius: var(--r-lg); display: grid; place-items: center; font-size: 26px; color: var(--text); background: rgba(32, 51, 76, .72); border: 2px solid rgba(244, 247, 252, .5); }
+#touch div.on { background: var(--primary); color: var(--on-accent); transform: translateY(2px); }
+#nitroBar { position: fixed; left: calc(var(--sal) + 12px); bottom: calc(var(--sab) + 22px); display: flex; align-items: center; gap: 8px; pointer-events: none; z-index: var(--z-hud); font: 600 13px/1 var(--font-display); letter-spacing: .08em; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+#nitroBar .track { width: clamp(110px, 26vw, 200px); height: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-pill); overflow: hidden; box-shadow: var(--shadow-1); }
+#nitroFill { height: 100%; width: 0; background: linear-gradient(90deg, var(--primary), var(--warning)); transition: width .08s linear; }
+#nitroBar.low #nitroFill { background: var(--danger); }
+#statusTags { position: fixed; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; pointer-events: none; z-index: var(--z-hud); top: calc(var(--sat) + 112px); }
+#statusTags span { display: none; font: 700 clamp(12px, 3vw, 14px)/1.5 var(--font-display); letter-spacing: .06em; padding: 1px 12px; border-radius: var(--r-pill); border: 1px solid var(--line); }
+#statusTags span.show { display: inline-block; }
+#wetTag { background: rgba(56, 160, 214, .85); animation: wetPulse 1s infinite alternate; }
+#driftTag { background: rgba(255, 135, 62, .92); color: var(--on-accent); }
+@keyframes wetPulse { from { opacity: .7; } to { opacity: 1; } }
+#actions { display: none; position: fixed; left: 0; right: 0; justify-content: space-between; align-items: flex-end; pointer-events: none; z-index: var(--z-hud); bottom: calc(var(--sab) + 150px); padding: 0 calc(var(--sar) + 18px) 0 calc(var(--sal) + 18px); }
+#actions.enabled.show { display: flex; }
+#actions .col { display: flex; flex-direction: column; gap: 10px; }
+#actions .act { pointer-events: auto; touch-action: none; font: 700 12px/1 var(--font-display); letter-spacing: .06em; color: var(--text); width: 66px; height: 54px; border-radius: var(--r-md); background: rgba(32, 51, 76, .78); border: 2px solid rgba(244, 247, 252, .5); }
+#actions .act.on { background: var(--primary); color: var(--on-accent); transform: translateY(2px); }
+
+/* menu / end overlays (old-style screens, until Phase 9) */
+.overlay { position: fixed; inset: 0; z-index: var(--z-screen); display: grid; place-items: center; background: var(--scrim); padding: 16px; overflow: auto; }
+.overlay .card { text-align: center; max-width: 560px; width: 100%; box-shadow: var(--shadow-2); }
+.overlay .card h1 { font-size: clamp(32px, 8vw, 48px); line-height: 1; color: var(--primary); margin-bottom: var(--s-3); }
+.overlay .card p { margin: 10px 0; font-size: var(--fs-md); line-height: 1.45; color: var(--text); }
+.overlay .card .small { font-size: var(--fs-sm); color: var(--text-2); }
+#route { display: flex; align-items: center; justify-content: center; gap: 2px; margin: 18px 0 6px; }
+#route .stop { width: 20%; max-width: 92px; text-align: center; }
+#route .pic { height: 58px; border-radius: var(--r-md); border: 2px solid var(--line); display: grid; place-items: center; font-size: 26px; opacity: .85; animation: stopGlow 7s infinite; animation-delay: calc(var(--i) * 1.4s); }
+#route .nm { margin-top: 4px; font: 600 11px/1.1 var(--font-body); text-transform: uppercase; letter-spacing: .5px; color: var(--text-2); }
+#route .arrow { font-size: 22px; color: var(--text-2); padding-bottom: 14px; }
+@keyframes stopGlow { 0%, 20%, 100% { transform: translateY(0) scale(1); opacity: .85; } 8%, 14% { transform: translateY(-4px) scale(1.08); opacity: 1; } }
+#fatal { position: fixed; inset: 0; z-index: var(--z-fatal); display: grid; place-items: center; padding: 24px; text-align: center; background: #3b0f12; color: var(--text); font: 600 1.25rem/1.4 var(--font-body); }
+
+
+## index.html
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Desert Delivery</title>
+  <meta name="theme-color" content="#0B1423">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23FF873E'/%3E%3Cpath d='M9 24V8l14 5-14 5' fill='%230B1423'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="loading.css">
+</head>
+<body>
+  <!-- Phase 8.4: every legacy ID below is unchanged, so no JS reference needs updating. New in 8.5: #loading and its children. -->
+  <div id="game"></div>
+  <div id="flash"></div>
+
+  <div id="hud">
+    <div id="left">
+      <div id="coins"><span class="ico">&#x1FA99;</span><span id="coinCount">0</span></div>
+      <div id="score">&#x2B50; <span id="scoreVal">0</span></div>
+    </div>
+    <div id="progress"><div id="progressFill"></div><span class="flag">&#x1F3C1;</span></div>
+    <div id="hearts"></div>
+  </div>
+
+  <div id="combo"><span id="comboText"></span><div id="comboBar"><div id="comboFill"></div></div></div>
+  <div id="weatherTag"></div>
+  <div id="statusTags"><span id="wetTag">WET ROAD</span><span id="driftTag">DRIFT</span></div>
+  <div id="nitroBar"><span class="lbl">NITRO</span><div class="track"><div id="nitroFill"></div></div></div>
+  <div id="powers"></div>
+  <div id="toast"></div>
+  <div id="pop"></div>
+
+  <div id="touch">
+    <div id="btnL">&#x25C0;</div>
+    <div id="btnR">&#x25B6;</div>
+  </div>
+
+  <div id="actions">
+    <div class="col">
+      <button class="act" data-act="brake" type="button">BRAKE</button>
+      <button class="act" data-act="accel" type="button">GAS</button>
+    </div>
+    <div class="col">
+      <button class="act" data-act="hand" type="button">DRIFT</button>
+      <button class="act" data-act="nitro" type="button">NITRO</button>
+    </div>
+  </div>
+
+  <div id="menu" class="overlay">
+    <div class="card">
+      <h1>Desert Delivery</h1>
+      <div id="route"></div>
+      <p>Steer with <b>&larr; &rarr;</b> / <b>A D</b>, or hold the left/right side of the screen.<br>
+         <b>W</b> gas, <b>S</b> brake, <b>Space</b> handbrake drift, <b>Shift</b> nitro.<br>
+         Grab coins, nitro and magnets. Pass close to traffic for combos!<br>
+         Rain makes the road slippery, and don't scrape the bridge rails.</p>
+      <button id="playBtn" class="btn" disabled>Loading...</button>
+      <p id="best" class="small"></p>
+    </div>
+  </div>
+
+  <div id="end" class="overlay hidden">
+    <div class="card">
+      <h1 id="endTitle"></h1>
+      <p id="endText"></p>
+      <button id="restartBtn" class="btn">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <!-- Loading screen: covers the menu until main.js calls loading.finish(). -->
+  <div id="loading" role="status" aria-live="polite">
+    <div class="ld-box">
+      <h2 class="ld-title">Desert Delivery</h2>
+      <div id="loadBar" class="ld-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loadFill" class="ld-fill"></div></div>
+      <div class="ld-row"><span id="loadLabel">Starting engine...</span><span id="loadPct">0%</span></div>
+      <p id="loadMsg" class="ld-msg" hidden></p>
+      <button id="loadRetry" class="btn" type="button" hidden>Reload</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script>
+    // Module scripts cannot load from file://, so main.js could never show this itself.
+    if (location.protocol === 'file:') {
+      var d = document.createElement('div'); d.id = 'fatal';
+      d.textContent = 'Open this game through a local server (not by double-clicking the file). Run: python -m http.server 8000 in this folder, then visit http://localhost:8000';
+      document.body.appendChild(d);
+      var l = document.getElementById('loading'); if (l) l.hidden = true;
+    }
+  </script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
+

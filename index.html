@@ -19,15 +19,18 @@
 
   <div id="hud">
     <div id="left">
-      <div id="coins"><span class="ico">&#x1FA99;</span><span id="coinCount">0</span></div>
-      <div id="score">&#x2B50; <span id="scoreVal">0</span></div>
+      <div id="coins"><span class="ico">&#x1FA99;</span><span id="coinCount">0</span><span id="coinTarget" class="of"></span></div>
+      <div id="score"><span class="ico">&#x2B50;</span><span id="scoreVal">0</span></div>
     </div>
     <div id="progress"><div id="progressFill"></div><span class="flag">&#x1F3C1;</span></div>
     <div id="hearts"></div>
+    <button id="pauseBtn" type="button" aria-label="Pause" hidden>&#x275A;&#x275A;</button>
   </div>
 
   <div id="combo"><span id="comboText"></span><div id="comboBar"><div id="comboFill"></div></div></div>
   <div id="weatherTag"></div>
+  <div id="objective"><span id="objLabel"></span><b id="objValue"></b></div>
+  <div id="speedo"><span id="speedVal">0</span><span class="u">km/h</span></div>
   <div id="statusTags"><span id="wetTag">WET ROAD</span><span id="driftTag">DRIFT</span></div>
   <div id="nitroBar"><span class="lbl">NITRO</span><div class="track"><div id="nitroFill"></div></div></div>
   <div id="powers"></div>

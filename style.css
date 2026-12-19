@@ -217,3 +217,74 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
 #route .arrow { font-size: 22px; color: var(--text-2); padding-bottom: 14px; }
 @keyframes stopGlow { 0%, 20%, 100% { transform: translateY(0) scale(1); opacity: .85; } 8%, 14% { transform: translateY(-4px) scale(1.08); opacity: 1; } }
 #fatal { position: fixed; inset: 0; z-index: var(--z-fatal); display: grid; place-items: center; padding: 24px; text-align: center; background: #3b0f12; color: var(--text); font: 600 1.25rem/1.4 var(--font-body); }
+
+/* ---------- 10. HUD v2 (Phase 9.1): overrides the legacy HUD rules above; every ID is unchanged ---------- */
+#coins, #score { display: flex; align-items: center; gap: var(--s-2); }
+#coins .ico, #score .ico { display: inline-grid; place-items: center; margin: 0; color: var(--warning); }
+#coins .of { color: var(--text-2); font-size: .65em; }
+#coins .of:empty { display: none; }
+#coins.done { border-color: var(--success); }
+#coins.done #coinCount { color: var(--success); }
+#progress .flag { display: grid; place-items: center; color: var(--text); }
+.heart { display: inline-grid; vertical-align: middle; }
+#hearts .heart .ic { width: 1em; height: 1em; color: var(--danger); fill: currentColor; }
+#hearts .heart.lost .ic { color: var(--text-2); fill: none; opacity: .6; }
+#hearts.low .heart:not(.lost) { animation: heartBeat 1s ease-in-out infinite; }
+@keyframes heartBeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+
+#pauseBtn {
+  display: none; pointer-events: auto; touch-action: manipulation; place-items: center; width: 2.5rem; height: 2.5rem; margin: 4px 0 0 8px; padding: 0; flex: none;
+  color: var(--text); background: rgba(23, 38, 58, .88); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-1); cursor: pointer;
+  font: 700 .8rem/1 var(--font-display); text-shadow: none;
+}
+#pauseBtn.show { display: grid; }
+#pauseBtn:hover { background: var(--surface-2); }
+#pauseBtn:active { transform: translateY(1px); }
+
+#objective {
+  position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--sat) + 36px); width: max-content; max-width: calc(100vw - 2rem);
+  display: none; align-items: baseline; gap: var(--s-2); pointer-events: none; z-index: var(--z-hud);
+  padding: 1px 12px; font: 600 .75rem/1.5 var(--font-display); letter-spacing: .03em; text-transform: uppercase;
+  background: rgba(23, 38, 58, .85); border: 1px solid var(--line); border-radius: var(--r-pill); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#objective.show { display: flex; }
+#objective b { color: var(--warning); font-variant-numeric: tabular-nums; }
+#objective.done b { color: var(--success); }
+#combo { top: calc(var(--sat) + 66px); }
+#statusTags { top: calc(var(--sat) + 124px); }
+
+#speedo {
+  position: fixed; right: calc(var(--sar) + 12px); bottom: calc(var(--sab) + 22px); display: none; align-items: baseline; gap: .25rem; pointer-events: none; z-index: var(--z-hud);
+  padding: 2px 12px; font-family: var(--font-display); background: rgba(23, 38, 58, .88); border: 1px solid var(--line); border-radius: var(--r-pill); box-shadow: var(--shadow-1);
+}
+#speedo.show { display: flex; }
+#speedVal { min-width: 3ch; text-align: right; font-size: 1.5rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+#speedo .u { font-size: .7rem; font-weight: 600; color: var(--text-2); letter-spacing: .06em; }
+#speedo.boost #speedVal { color: var(--primary); }
+
+#powers { flex-wrap: wrap; padding: 0 calc(var(--sar) + 12px) 0 calc(var(--sal) + 12px); }
+#powers .chip {
+  display: inline-flex; align-items: center; gap: .375rem; padding: 3px 14px; font: 600 .9375rem/1.5 var(--font-display); text-shadow: none;
+  background: rgba(23, 38, 58, .92); border: 2px solid var(--c, var(--line)); border-radius: var(--r-pill);
+}
+#powers .chip b { font-weight: inherit; }
+#powers .chip .ic { width: 1.1rem; height: 1.1rem; color: var(--c, var(--text)); }
+#powers .chip .t { min-width: 3.2ch; font-variant-numeric: tabular-nums; }
+
+/* mobile / touch variant: compact, keeps clear of the steering + action buttons */
+@media (max-width: 640px), (pointer: coarse) {
+  #hud { gap: 8px; padding-top: calc(var(--sat) + 6px); }
+  #coins { font-size: 1.125rem; padding: 2px 10px; }
+  #score { font-size: .8125rem; padding: 1px 10px; }
+  #pauseBtn { width: 2.25rem; height: 2.25rem; margin-left: 4px; }
+  #objective { top: calc(var(--sat) + 32px); font-size: .6875rem; }
+  #speedVal { font-size: 1.25rem; }
+  #powers { bottom: calc(var(--sab) + 84px); }
+  #powers .chip { padding: 2px 10px; font-size: .8125rem; }
+  #powers .chip .n { display: none; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #objective { top: calc(var(--sat) + 30px); }
+  #powers { bottom: calc(var(--sab) + 12px); }
+  #combo { top: calc(var(--sat) + 58px); }
+}
