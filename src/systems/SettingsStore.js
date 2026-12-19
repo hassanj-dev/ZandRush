@@ -1,4 +1,5 @@
 // SettingsStore.js - persisted player settings (Phase 9.8). Pure: storage / navigator are injected, so it is tested in Node.
+import { resolveReduceMotion, safeVibrationDuration } from './MotionSettings.js';
 export const SETTINGS_KEY = 'desertDeliverySettings';
 export const DEFAULTS = Object.freeze({ quality: 'auto', camera: 1, steer: 1, zones: true, touchButtons: true, vibration: false, uiScale: 1, reduceMotion: 'system' });
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -30,9 +31,11 @@ export function createSettings({ storage, key = SETTINGS_KEY, getNav = () => (ty
     // haptics: off unless the player turned it on AND the browser supports it
     vibrate(ms) {
       if (!cur.vibration) return false;
+      const duration = safeVibrationDuration(ms);
+      if (!duration) return false;
       const n = getNav();
       if (!n || typeof n.vibrate !== 'function') return false;
-      try { return !!n.vibrate(ms); } catch (e) { return false; }
+      try { return !!n.vibrate(duration); } catch (e) { return false; }
     }
   };
 }
@@ -48,13 +51,30 @@ export function applyQuality(engine, q) {
 
 // Pushes settings into the running game. Quality is only touched once the player changes it (so ?q=N and auto keep working).
 export function createApplier({ engine, ui, state, doc }) {
-  let lastQ = 'auto';
+  let lastQ = 'auto', lastReduceMode = 'system', motionQuery = null, motionListenerAttached = false;
+  const updateSystemMotion = matches => {
+    if (lastReduceMode !== 'system') return;
+    const reduceMotion = resolveReduceMotion('system', matches);
+    state.prefs = { ...(state.prefs || {}), reduceMotion };
+    if (reduceMotion) state.shake = 0;
+  };
+  function watchSystemMotion() {
+    if (motionListenerAttached || !doc || !doc.defaultView || typeof doc.defaultView.matchMedia !== 'function') return;
+    try {
+      motionQuery = doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)');
+      if (typeof motionQuery.addEventListener === 'function') motionQuery.addEventListener('change', e => updateSystemMotion(!!e.matches));
+      else if (typeof motionQuery.addListener === 'function') motionQuery.addListener(e => updateSystemMotion(!!e.matches));
+      motionListenerAttached = true;
+    } catch (e) { motionQuery = null; }
+  }
   return function apply(p) {
-    let reduce = p.reduceMotion === 'on';
-    if (p.reduceMotion === 'system') {
-      try { reduce = !!(doc && doc.defaultView && doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { reduce = false; }
-    }
-    state.prefs = { steer: p.steer, cam: p.camera, zones: p.zones, reduceMotion: reduce };
+    lastReduceMode = p.reduceMotion;
+    watchSystemMotion();
+    let systemReduced = false;
+    try { systemReduced = !!(motionQuery ? motionQuery.matches : doc && doc.defaultView && doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+    const reduce = resolveReduceMotion(p.reduceMotion, systemReduced);
+    state.prefs = { ...(state.prefs || {}), steer: p.steer, cam: p.camera, zones: p.zones, reduceMotion: reduce };
+    if (reduce) state.shake = 0;
     ui.setUiScale(p.uiScale);
     ui.setReduceMotion(p.reduceMotion === 'system' ? null : p.reduceMotion === 'on');
     if (doc && doc.documentElement) doc.documentElement.dataset.touchUi = p.touchButtons ? 'on' : 'off';

@@ -1,9 +1,13 @@
 {
   "name": "desert-delivery",
   "private": true,
-  "version": "0.12.0",
+  "version": "0.13.0",
   "type": "module",
   "scripts": {
-    "test": "node src/systems/saveTests.js && node src/campaign/levelTests.js && node src/campaign/achievementTests.js && node src/campaign/missionTests.js && node src/game/vehicleTests.js && node src/game/vehicleManagerTests.js && node src/game/vehiclePhysicsTests.js && node src/systems/vehicleStoreTests.js && node src/systems/timeTrialStoreTests.js && node src/ui/achievementScreenTests.js && node src/ui/hudTests.js && node src/ui/iconTests.js && node src/ui/loadingTests.js && node src/ui/navigationTests.js && node src/ui/phase97Tests.js && node src/ui/screenTests.js && node src/ui/timeTrialResultTests.js && node src/world/endlessTests.js && node src/world/powerLogicTests.js && node src/world/rampTests.js && node src/world/timeTrialTests.js && node src/world/worldTests.js"
+    "test:dom": "node src/ui/hudSequenceTests.js",
+    "test": "node src/systems/motionSettingsTests.js && node src/systems/particleBudgetTests.js && node src/world/entityStoreTests.js && node src/systems/saveTests.js && node src/campaign/levelTests.js && node src/campaign/achievementTests.js && node src/campaign/missionTests.js && node src/game/vehicleTests.js && node src/game/vehicleManagerTests.js && node src/game/vehiclePhysicsTests.js && node src/systems/vehicleStoreTests.js && node src/systems/timeTrialStoreTests.js && node src/ui/achievementScreenTests.js && node src/ui/hudTests.js && node src/ui/iconTests.js && node src/ui/loadingTests.js && node src/ui/navigationTests.js && node src/ui/phase97Tests.js && node src/ui/screenTests.js && node src/ui/timeTrialResultTests.js && node src/world/endlessTests.js && node src/world/powerLogicTests.js && node src/world/rampTests.js && node src/world/timeTrialTests.js && node src/world/worldTests.js"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.3"
   }
 }

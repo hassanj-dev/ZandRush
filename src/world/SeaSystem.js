@@ -5,6 +5,7 @@ import { rnd, pick, lin } from '../utils.js';
 import { templates, BOAT_INFO } from '../ModelLibrary.js';
 import { S } from '../game/GameState.js';
 
+export const SEA_FX_LIMITS = Object.freeze({ wakeFoam: 260, foamOpacitySteps: 12, railSparks: 32 });
 export const waveH = (x, z, t) => 0.22 * Math.sin(x * 0.22 + t * 1.3) + 0.18 * Math.sin(z * 0.16 - t * 1.1 + x * 0.05);
 
 export function createSea(engine) {
@@ -45,17 +46,20 @@ export function createSea(engine) {
   }
 
   // ---- wake foam ----
-  const FOAM_N = 260, foams = [];
+  const FOAM_N = SEA_FX_LIMITS.wakeFoam, FOAM_OPACITY_STEPS = SEA_FX_LIMITS.foamOpacitySteps, foams = [];
   const foamGeo = new THREE.CircleGeometry(0.5, 12); foamGeo.rotateX(-Math.PI / 2);
+  const foamMats = Array.from({ length: FOAM_OPACITY_STEPS }, (_, i) => new THREE.MeshBasicMaterial({
+    color: 0xffffff, transparent: true, opacity: i / (FOAM_OPACITY_STEPS - 1), depthWrite: false
+  }));
   for (let i = 0; i < FOAM_N; i++) {
-    const m = new THREE.Mesh(foamGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+    const m = new THREE.Mesh(foamGeo, foamMats[0]);
     m.visible = false; m.renderOrder = 2; scene.add(m);
-    foams.push({ m, age: 0, life: 1, vx: 0, vz: 0, s: 1 });
+    foams.push({ m, age: 0, life: 1, vx: 0, vz: 0, s: 1, opacityIndex: 0 });
   }
   let foamI = 0;
   function emitFoam(x, z, vx, vz, size) {
     const f = foams[foamI]; foamI = (foamI + 1) % FOAM_N;
-    f.age = 0; f.life = rnd(1.1, 1.7); f.vx = vx; f.vz = vz; f.s = size;
+    f.age = 0; f.life = rnd(1.1, 1.7); f.vx = vx; f.vz = vz; f.s = size; f.opacityIndex = -1;
     f.m.position.set(x, WATER_Y, z); f.m.visible = true;
   }
   function updateFoam(dt) {
@@ -66,7 +70,8 @@ export function createSea(engine) {
       const t = f.age / f.life, p = f.m.position;
       p.x += f.vx * dt; p.z += f.vz * dt; p.y = WATER_Y + waveH(p.x, p.z, S.time) + 0.07;
       f.m.scale.setScalar(f.s * (0.5 + 1.8 * t));
-      f.m.material.opacity = 0.8 * (1 - t);
+      const opacityIndex = Math.max(0, Math.min(FOAM_OPACITY_STEPS - 1, Math.round((1 - t) * (FOAM_OPACITY_STEPS - 1))));
+      if (opacityIndex !== f.opacityIndex) { f.m.material = foamMats[opacityIndex]; f.opacityIndex = opacityIndex; }
     }
   }
 
@@ -111,7 +116,7 @@ export function createSea(engine) {
   }
 
   // ---- rail sparks ----
-  const SPARK_N = 32, sparks = [];
+  const SPARK_N = SEA_FX_LIMITS.railSparks, sparks = [];
   {
     const gm = new THREE.BoxGeometry(0.14, 0.14, 0.14), mt = new THREE.MeshBasicMaterial({ color: 0xffd060, fog: false });
     for (let i = 0; i < SPARK_N; i++) { const m = new THREE.Mesh(gm, mt); m.visible = false; scene.add(m); sparks.push({ m, vx: 0, vy: 0, vz: 0, life: 0 }); }
@@ -150,4 +155,3 @@ export function createSea(engine) {
 
   return { water, waterMat, updateWater, updateBoats, updateFoam, updateSparks, burstSparks, clearSea, loadLevel, unloadLevel, boatCount: () => boats.length };
 }
-

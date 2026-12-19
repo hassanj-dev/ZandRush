@@ -25,6 +25,7 @@ ok('defaults: auto quality, vibration OFF, touch UI on', eq(sanitize(null), { ..
   ok('vibrate does nothing while off', s.vibrate(60) === false && calls.length === 0);
   s.set({ vibration: true });
   ok('vibrate works once enabled', s.vibrate(60) === true && eq(calls, [60]));
+  ok('vibration duration is bounded and invalid pulses are ignored', s.vibrate(900) === true && s.vibrate(-1) === false && eq(calls, [60, 250]));
   ok('vibrate without browser support is safe', createSettings({ storage: mem(), getNav: () => ({}) }).set({ vibration: true }) && createSettings({ storage: mem(), getNav: () => null }).vibrate(5) === false); }
 { const engine = { qLocked: false, last: undefined, applyQuality(l) { this.last = l; } }, ui = { scale: 0, reduce: 'unset', setUiScale(v) { this.scale = v; }, setReduceMotion(v) { this.reduce = v; } };
   const state = {}, doc = { documentElement: { dataset: {} } }, apply = createApplier({ engine, ui, state, doc });
@@ -37,6 +38,15 @@ ok('defaults: auto quality, vibration OFF, touch UI on', eq(sanitize(null), { ..
   ok('low = level 0, reduce motion off = false', engine.last === 0 && ui.reduce === false);
   apply({ ...DEFAULTS, quality: 'auto' });
   ok('back to auto unlocks the quality governor', engine.qLocked === false); }
+{ const changes = [], mq = { matches: false, addEventListener(type, fn) { if (type === 'change') changes.push(fn); } };
+  const engine = { qLocked: false, applyQuality() {} }, ui = { setUiScale() {}, setReduceMotion() {} },
+    state = { shake: 0.6 }, doc = { documentElement: { dataset: {} }, defaultView: { matchMedia: () => mq } };
+  const apply = createApplier({ engine, ui, state, doc });
+  apply({ ...DEFAULTS, reduceMotion: 'system' });
+  mq.matches = true; changes[0]({ matches: true });
+  ok('system reduce-motion preference updates while the game is running and clears active shake', state.prefs.reduceMotion === true && state.shake === 0);
+  apply({ ...DEFAULTS, reduceMotion: 'off' }); mq.matches = false; changes[0]({ matches: false });
+  ok('explicit reduce-motion Off overrides later OS preference changes', state.prefs.reduceMotion === false); }
 { const m = mem(); ['desertDeliverySave', 'desertDeliverySave.bak', 'desertRacerBest', SETTINGS_KEY, 'other', 'myBest'].forEach(k => m.setItem(k, '1'));
   const keys = progressKeys(m, { extra: ['myBest'] });
   ok('progressKeys: save + legacy + extra, never settings or foreign keys', ['desertDeliverySave', 'desertDeliverySave.bak', 'desertRacerBest', 'myBest'].every(k => keys.includes(k)) && !keys.includes(SETTINGS_KEY) && !keys.includes('other'));

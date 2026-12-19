@@ -2,9 +2,12 @@
 // Geometry/materials are shared per pool; emitters recycle existing meshes instead of allocating during play.
 import { rnd } from '../utils.js';
 
+export const PARTICLE_LIMITS = Object.freeze({ confetti: 180, skids: 160, dust: 56, smoke: 40, nitro: 64 });
+export const PARTICLE_TOTAL_CAP = Object.values(PARTICLE_LIMITS).reduce((sum, n) => sum + n, 0);
+
 export function createParticles(engine) {
   const { scene } = engine;
-  const CONF_N = 180, conf = [];
+  const CONF_N = PARTICLE_LIMITS.confetti, conf = [];
   const gm = new THREE.PlaneGeometry(0.34, 0.2);
   const cols = [0xff4d4d, 0xffd21a, 0x3fbf4f, 0x35baf6, 0xff7a1a, 0xc86bff, 0xffffff]
     .map(c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, fog: false }));
@@ -36,7 +39,7 @@ export function createParticles(engine) {
   function clearConfetti() { conf.forEach(c => { c.m.visible = false; }); }
 
   // Skids use a fixed ring buffer. The oldest streak is reused when the pool is full.
-  const SKID_N = 160, SKID_LIFE = 7, skids = [];
+  const SKID_N = PARTICLE_LIMITS.skids, SKID_LIFE = 7, skids = [];
   const skidG = new THREE.PlaneGeometry(0.28, 0.9); skidG.rotateX(-Math.PI / 2);
   const skidMat = new THREE.MeshBasicMaterial({ color: 0x15110e, transparent: true, opacity: 0.5, depthWrite: false });
   for (let i = 0; i < SKID_N; i++) {
@@ -63,9 +66,9 @@ export function createParticles(engine) {
   // Small pooled meshes: visual fade is approximated with size and upward drift so every particle can share a material.
   const effectGeometry = new THREE.SphereGeometry(0.16, 6, 5);
   const effectDefs = {
-    dust:  { count: 56, color: 0xd9b58c, opacity: 0.34, life: [0.28, 0.6], scale: [0.5, 1.2], gravity: 0.9 },
-    smoke: { count: 40, color: 0x4d5662, opacity: 0.32, life: [0.35, 0.8], scale: [0.65, 1.55], gravity: -0.35 },
-    nitro: { count: 64, color: 0x38d6b3, opacity: 0.82, life: [0.16, 0.34], scale: [0.32, 0.8], gravity: 0.15 }
+    dust:  { count: PARTICLE_LIMITS.dust, color: 0xd9b58c, opacity: 0.34, life: [0.28, 0.6], scale: [0.5, 1.2], gravity: 0.9 },
+    smoke: { count: PARTICLE_LIMITS.smoke, color: 0x4d5662, opacity: 0.32, life: [0.35, 0.8], scale: [0.65, 1.55], gravity: -0.35 },
+    nitro: { count: PARTICLE_LIMITS.nitro, color: 0x38d6b3, opacity: 0.82, life: [0.16, 0.34], scale: [0.32, 0.8], gravity: 0.15 }
   };
   const effects = {}, effectNext = { dust: 0, smoke: 0, nitro: 0 };
   for (const [kind, def] of Object.entries(effectDefs)) {

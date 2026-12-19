@@ -1,9 +1,12 @@
 // WeatherSystem.js - biome x (clear|rain) blending, rain particles. Biome and weather mode come from the active level.
 // Talks to the UI only through the injected `hud` (toast, pop, setWeatherTag).
 import { BIOME_LOOKAHEAD } from '../config/GameConfig.js';
+
 import { rnd } from '../utils.js';
 import { S } from '../game/GameState.js';
 import { nextWeather } from './worldMath.js';
+
+export const RAIN_PARTICLE_CAP = 900;
 
 export function createWeather({ engine, env, sea, hud, levelManager }) {
   const { scene, renderer, hemi, sun, headlight } = engine;
@@ -53,7 +56,7 @@ export function createWeather({ engine, env, sea, hud, levelManager }) {
   }
   function setBiome(name, announce) {
     wx.curBiome = name; refreshTag();
-    if (announce) { hud.toast(BIOMES[name].label, 1800); hud.pop(BIOMES[name].hint); }
+    if (announce) hud.transitionBanner(BIOMES[name].label, BIOMES[name].hint);
   }
   function announceRain() {
     refreshTag();
@@ -90,7 +93,7 @@ export function createWeather({ engine, env, sea, hud, levelManager }) {
   }
 
   // ---- rain particles ----
-  const RAIN_N = 900;
+  const RAIN_N = RAIN_PARTICLE_CAP;
   const fx = new THREE.Group(); scene.add(fx);
   const rainP = new Float32Array(RAIN_N * 3), rainPos = new Float32Array(RAIN_N * 6);
   for (let i = 0; i < RAIN_N; i++) { rainP[i * 3] = rnd(-30, 30); rainP[i * 3 + 1] = rnd(0, 26); rainP[i * 3 + 2] = rnd(-20, 40); }
@@ -120,4 +123,3 @@ export function createWeather({ engine, env, sea, hud, levelManager }) {
 
   return { W, wx, BIOMES, reset, update, updateFX, refreshTag };
 }
-

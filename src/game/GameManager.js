@@ -20,6 +20,7 @@ import { buildResults, claimInput, summaryLines } from '../campaign/MissionResul
 import { COIN_STREAK, onCoin, driftComboGain } from './comboLogic.js'; /*6C*/
 import { endlessCruise, endlessRamp, endlessBonus } from '../world/endlessLogic.js'; /*11*/
 import { timeTrialReward } from '../world/timeTrialLogic.js'; /*11.4*/
+import { shakeImpulse, cameraShakeAmount, cameraFovTarget } from '../systems/MotionSettings.js';
 
 export function createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles, rewards, achievements, challenges, endlessStore, timeTrialStore }) {
   const { scene, camera, sun, headlight } = engine;
@@ -27,7 +28,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
 
   let best = 0;
   try { best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch (e) {}
-  let railCd = 0, winT = 0, winWave = 0, flames = [], skidAcc = 0, effectAcc = 0, lastBiome = null;
+  let railCd = 0, winT = 0, winWave = 0, flames = [], skidAcc = 0, effectAcc = 0;
 
   const playerGroup = vehicles.group;                         // the vehicle manager owns the car model, flames and group
   playerGroup.add(headlight, headlight.target);
@@ -47,8 +48,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
 
   function addCombo(n = 1) { S.combo += n; S.comboT = COMBO_TIME; tracker.combo(S.combo); hud.updateCombo(); }
   function cameraImpulse(amount) {
-    const reduced = !!(S.prefs && S.prefs.reduceMotion);
-    S.shake = Math.max(S.shake, amount * (reduced ? 0.22 : 1));
+    S.shake = Math.max(S.shake, shakeImpulse(amount, !!(S.prefs && S.prefs.reduceMotion)));
   }
 
   // ---------- level loading ----------
@@ -191,7 +191,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     });
     shakeOff.set(0, 0, 0); camera.position.set(16, 17, -16); lookPos.set(0, 0, 8);
     input.reset(); hud.cancelSequence();
-    weather.reset(); lastBiome = weather.wx.curBiome;
+    weather.reset();
     hud.reset(); hud.setMode(isTimeTrial() ? 'timeTrial' : isEndless() ? 'endless' : 'campaign'); hud.updateTimeTrialTime(0);
   }
 
@@ -252,12 +252,13 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
       const a = achievements && !timeTrial ? achievements.recordRun(run) : { unlocked: [] }, c = challenges ? challenges.recordRun(run) : { completed: [] };
       res.unlocked = a.unlocked; res.challengesDone = c.completed;   // available to the result screen
     }
-    if (won) { winT = 0; winWave = 0; particles.burstConfetti(90, env.finishH, levelLength()); hud.toast(timeTrial ? 'TIME TRIAL COMPLETE!' : 'FINISH!', 2200); }
+    if (won) { winT = 0; winWave = 0; particles.burstConfetti(90, env.finishH, levelLength()); }
     hud.hideCombo(); hud.clearPowers();
-    hud.setEnd(won ? 'DELIVERED! \u{1F3C1}' : 'GAME OVER', summaryLines(res).join('<br>') + (isBest ? '<br>New best score!' : ''));
+    hud.setEnd(won ? 'DELIVERED!' : 'GAME OVER', summaryLines(res).join('<br>') + (isBest ? '<br>New best score!' : ''));
     hud.touchShow(false);
     const expected = won ? 'win' : 'over';
-    setTimeout(() => { if (S.state === expected) hud.showEnd(); }, won ? 2800 : 700);
+    hud.finishSequence(won ? (timeTrial ? 'TIME TRIAL COMPLETE' : 'DELIVERY COMPLETE') : 'DELIVERY FAILED',
+      () => { if (S.state === expected) hud.showEnd(); }, won ? 1900 : 850, won);
   }
 
   // ---------- player model ----------
@@ -307,12 +308,6 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     const dir = playing ? input.getDir() : 0;
     let throttle = false, brake = false;
     weather.update(dt);
-    if (playing) {
-      const biomeNow = weather.wx.curBiome;
-      if (lastBiome && biomeNow && biomeNow !== lastBiome && weather.BIOMES[biomeNow]) { /* fix12 banner */ }   // WeatherSystem already announces the biome
-      lastBiome = biomeNow || lastBiome;
-    }
-
     if (playing) {
       S.invuln = Math.max(0, S.invuln - dt);
       tickPowers(S, dt); S.slowK += ((S.slowmo > 0 ? 1 : 0) - S.slowK) * (1 - Math.exp(-4 * dt));
@@ -452,11 +447,12 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     camera.position.z += (S.pz - 16 - camera.position.z) * k;
     lookPos.x += (S.px - lookPos.x) * k; lookPos.z += (S.pz + 8 - lookPos.z) * k;
     lookPos.y += (S.py * 0.6 - lookPos.y) * k;
-    const sh = S.shake + (S.boost > 0 && !(S.prefs && S.prefs.reduceMotion) ? 0.08 : 0);
+    const reducedMotion = !!(S.prefs && S.prefs.reduceMotion);
+    const sh = cameraShakeAmount(S.shake, S.boost > 0, reducedMotion);
     if (sh > 0.01) { shakeOff.set((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh); camera.position.add(shakeOff); }
     S.shake *= Math.exp(-6 * dt);
     camera.lookAt(lookPos);
-    const fov = engine.baseFov + (S.boost > 0 ? 9 : 0) + (win ? 5 : 0) + clamp((S.speed - BASE_SPEED) * 0.2, 0, 3);
+    const fov = cameraFovTarget({ baseFov: engine.baseFov, boosted: S.boost > 0, won: win, speed: S.speed, baseSpeed: BASE_SPEED, reduceMotion: reducedMotion });
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-6 * dt)); camera.updateProjectionMatrix(); }
 
     hud.setDirButtons(dir);
@@ -465,4 +461,3 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
   return { init, start, update, onModelsReady, resetGame, loadActive, getBest: () => best, getResults: () => lastResults,
     givePower: id => { if (!POWERUPS[id]) return null; collectPower({ type: id }); return { boost: +S.boost.toFixed(1), mega: +S.mega.toFixed(1), shield: +S.shield.toFixed(1), slowmo: +S.slowmo.toFixed(1), magnet: +S.magnet.toFixed(1), hearts: S.hearts, maxHearts: S.maxHearts }; } };
 }
-

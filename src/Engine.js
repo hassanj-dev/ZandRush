@@ -27,7 +27,7 @@ export function createEngine() {
   const renderer = new THREE.WebGLRenderer({ antialias: !IS_MOBILE && startLevel === 2 });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, engine.Q.pr));
   renderer.outputEncoding = THREE.sRGBEncoding;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = engine.Q.shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setClearColor(0xf2a867);
   renderer.localClippingEnabled = true;
@@ -69,6 +69,7 @@ export function createEngine() {
     engine.Q = QUALITY[l];
     const Q = engine.Q;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, Q.pr));
+    renderer.shadowMap.enabled = Q.shadows;
     sun.castShadow = Q.shadows;
     if (sun.shadow.mapSize.x !== Q.shadowSize) {
       sun.shadow.mapSize.set(Q.shadowSize, Q.shadowSize);

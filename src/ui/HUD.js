@@ -18,9 +18,29 @@ export function createHUD() {
   let toastTimer, curLevel = null, pauseHandler = null;
   let sequenceId = 0;
   const sequenceTimers = [], floaters = new Map();
+  let biomeTimer = 0;
   let lastScore = -1, lastNitro = -1, lastDrift = null, lastWet = null, lastKmh = -1, lastObj = '', lastBoost = null;
   let bestScoreValue = 0, bestTimeTrialValue = 0;
   const chips = new Map();                                   // power-up name -> { el, t, last }
+
+  // HUD owns its announcement layers so every screen can use the same accessible, cancellable presentation.
+  const sequenceEl = document.createElement('div');
+  sequenceEl.className = 'mission-sequence'; sequenceEl.hidden = true;
+  sequenceEl.setAttribute('role', 'status'); sequenceEl.setAttribute('aria-live', 'assertive');
+  const sequenceCard = document.createElement('div'); sequenceCard.className = 'mission-sequence__card';
+  const sequenceKicker = document.createElement('span'); sequenceKicker.className = 'mission-sequence__kicker';
+  const sequenceTitle = document.createElement('strong'); sequenceTitle.className = 'mission-sequence__title';
+  const sequenceValue = document.createElement('span'); sequenceValue.className = 'mission-sequence__value';
+  sequenceCard.append(sequenceKicker, sequenceTitle, sequenceValue); sequenceEl.appendChild(sequenceCard);
+  document.body.appendChild(sequenceEl);
+
+  const biomeEl = document.createElement('div');
+  biomeEl.className = 'biome-banner'; biomeEl.hidden = true;
+  biomeEl.setAttribute('role', 'status'); biomeEl.setAttribute('aria-live', 'polite');
+  const biomeKicker = document.createElement('span'); biomeKicker.className = 'biome-banner__kicker'; biomeKicker.textContent = 'NEW BIOME';
+  const biomeTitle = document.createElement('strong'); biomeTitle.className = 'biome-banner__title';
+  const biomeHint = document.createElement('span'); biomeHint.className = 'biome-banner__hint';
+  biomeEl.append(biomeKicker, biomeTitle, biomeHint); document.body.appendChild(biomeEl);
 
   // swap the emoji in the static HTML for sprite icons (the emoji stay if an icon name is missing)
   function mountStaticIcons() {
@@ -42,30 +62,69 @@ export function createHUD() {
   function pop(text) {
     const p = $('pop'); p.textContent = text; p.classList.remove('go'); void p.offsetWidth; p.classList.add('go');
   }
-  function flashRed() { const f = $('flash'); f.classList.add('on'); void f.offsetWidth; f.classList.remove('on'); }
-
   function reduceMotion() {
     const attr = document.documentElement && document.documentElement.dataset.reduceMotion;
     if (attr === 'true') return true;
     if (attr === 'false') return false;
     try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
   }
+  function showSequence(kicker, title, value) {
+    sequenceKicker.textContent = String(kicker || 'MISSION');
+    sequenceTitle.textContent = String(title || '');
+    sequenceValue.textContent = String(value || '');
+    sequenceEl.hidden = false;
+    sequenceEl.classList.remove('is-on', 'is-fail');
+    if (!reduceMotion()) void sequenceEl.offsetWidth;
+    sequenceEl.classList.add('is-on');
+  }
+  function scheduleSequence(id, fn, delay) {
+    const timer = setTimeout(() => {
+      const at = sequenceTimers.indexOf(timer);
+      if (at >= 0) sequenceTimers.splice(at, 1);
+      if (id === sequenceId) fn();
+    }, delay);
+    sequenceTimers.push(timer);
+  }
   function cancelSequence() {
     sequenceId++;
     while (sequenceTimers.length) clearTimeout(sequenceTimers.pop());
+    sequenceEl.classList.remove('is-on'); sequenceEl.hidden = true;
   }
   function startSequence(label, onStart) {
     cancelSequence();
-    const id = sequenceId;
-    if (reduceMotion()) { toast(label, 700); onStart(); return; }
-    toast(label, 560);
-    ['3', '2', '1', 'GO!'].forEach((word, i) => {
-      sequenceTimers.push(setTimeout(() => {
-        if (id !== sequenceId) return;
-        toast(word, 520);
-        if (i === 3) onStart();
-      }, 560 * (i + 1)));
-    });
+    const id = sequenceId, begin = typeof onStart === 'function' ? onStart : () => {};
+    if (reduceMotion()) {
+      showSequence('MISSION START', label, 'GO');
+      begin();
+      scheduleSequence(id, () => { sequenceEl.classList.remove('is-on'); sequenceEl.hidden = true; }, 650);
+      return;
+    }
+    showSequence('MISSION START', label, '3');
+    ['2', '1', 'GO!'].forEach((word, i) => scheduleSequence(id, () => {
+      sequenceValue.textContent = word;
+      if (word === 'GO!') {
+        begin();
+        scheduleSequence(id, () => { sequenceEl.classList.remove('is-on'); sequenceEl.hidden = true; }, 420);
+      }
+    }, 540 * (i + 1)));
+  }
+  function finishSequence(label, onFinish, duration = 1500, ok = true) {
+    cancelSequence();
+    const id = sequenceId, done = typeof onFinish === 'function' ? onFinish : () => {};
+    showSequence(ok ? 'MISSION FINISHED' : 'MISSION FAILED', label || (ok ? 'DELIVERY COMPLETE' : 'DELIVERY FAILED'), '');
+    sequenceValue.innerHTML = firstIcon([ok ? 'check' : 'x'], '');   // SVG icon, not a text glyph
+    sequenceEl.classList.toggle('is-fail', !ok);
+    const hold = reduceMotion() ? Math.min(700, Math.max(350, Number(duration) || 700)) : Math.max(650, Number(duration) || 1500);
+    scheduleSequence(id, () => {
+      sequenceEl.classList.remove('is-on'); sequenceEl.hidden = true;
+      done();
+    }, hold);
+  }
+  function flashRed() {
+    if (reduceMotion()) return;
+    const f = $('flash');
+    if (!f) return;
+    f.classList.add('on'); void f.offsetWidth; f.classList.remove('on');
   }
   function floatPopup(text, kind = 'score', lateral = 0) {
     const layer = $('floatingLayer');
@@ -96,9 +155,22 @@ export function createHUD() {
     const text = formatTimeTrialTime(seconds);
     if (el.textContent !== text) el.textContent = text;
   }
-  function transitionBanner(label) {
+  function transitionBanner(label, hint = '') {
     const name = String(label || 'NEW BIOME').replace(/^\S+\s+/, '').toUpperCase();
-    toast('ENTERING ' + name, 1200);
+    clearTimeout(biomeTimer);
+    biomeTitle.textContent = name;
+    biomeHint.textContent = String(hint || '');
+    biomeEl.hidden = false;
+    biomeEl.classList.remove('is-on');
+    if (!reduceMotion()) void biomeEl.offsetWidth;
+    biomeEl.classList.add('is-on');
+    biomeTimer = setTimeout(() => {
+      biomeEl.classList.remove('is-on'); biomeEl.hidden = true;
+    }, reduceMotion() ? 1100 : 1750);
+  }
+  function clearBiomeBanner() {
+    clearTimeout(biomeTimer); biomeTimer = 0;
+    biomeEl.classList.remove('is-on'); biomeEl.hidden = true;
   }
 
   function updateHearts() {
@@ -206,6 +278,7 @@ export function createHUD() {
   // run reset: counters, powers, progress
   function reset() {
     clearTimeout(toastTimer); toastTimer = 0;
+    cancelSequence(); clearBiomeBanner();
     $('toast').classList.remove('show'); $('toast').textContent = '';
     lastScore = -1; lastNitro = -1; lastDrift = null; lastWet = null; lastKmh = -1; lastObj = ''; lastBoost = null;
     updateHearts(); updateCoins(); updateCombo(); clearPowers(); setProgress(0);
@@ -228,10 +301,9 @@ export function createHUD() {
   const onPause = fn => { pauseHandler = fn; if (pauseBtn) pauseBtn.hidden = !fn; };
 
   return {
-    toast, pop, flashRed, floatPopup, clearFloaters, startSequence, cancelSequence, transitionBanner, setMode, updateTimeTrialTime,
+    toast, pop, flashRed, floatPopup, clearFloaters, startSequence, finishSequence, cancelSequence, transitionBanner, setMode, updateTimeTrialTime,
     updateHearts, updateCoins, updateBest, updateTimeTrialBest, updateCombo, hideCombo, clearPowers,
     setWeatherTag, setProgress, perFrame, buildRoute, reset, setWet, setDrift, setNitro,
     hideMenu, hideEnd, showEnd, setEnd, touchShow, setReady, setDirButtons, onPause
   };
 }
-
