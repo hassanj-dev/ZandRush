@@ -1,4 +1,6 @@
-# Desert Delivery
+# Zandrush
+
+**Zandrush: Desert Delivery Rush** – race the cargo through desert, jungle and sea.
 
 A browser-based 3D driving game built with Three.js r128 and native JavaScript ES modules. It uses no build step.
 

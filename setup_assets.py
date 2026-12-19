@@ -1,4 +1,4 @@
-"""Desert Delivery asset setup (Windows / Mac / Linux).
+"""Zandrush asset setup (Windows / Mac / Linux).
 
 Usage, from the game folder (where index.html and style.css are):
     python setup_assets.py                 # zips are in this same folder
