@@ -34,3 +34,4 @@ export function canBuy(def, owned, wallet, ctx) {
   return { ok: true };
 }
 export const canSelect = (def, owned) => !!def && owned.includes(def.id);
+

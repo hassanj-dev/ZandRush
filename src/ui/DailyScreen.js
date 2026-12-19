@@ -37,3 +37,4 @@ export function createDailyScreen({ ui, challenges, onBack, now = () => Date.now
     onBack: () => { if (ui.canBack()) return; if (onBack) onBack(); return false; } });
   return { el, refresh: render, open() { render(); ui.show(id); } };
 }
+

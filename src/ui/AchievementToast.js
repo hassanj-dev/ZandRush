@@ -23,3 +23,4 @@ export function createAchievementToast({ doc = document, duration = 3400, gap = 
     clear() { queue.length = 0; clearTimeout(timer); busy = false; el.classList.remove('is-on'); el.hidden = true; }
   };
 }
+

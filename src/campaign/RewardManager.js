@@ -1,4 +1,4 @@
-﻿// RewardManager.js - the economy. Pays out each run exactly once.
+// RewardManager.js - the economy. Pays out each run exactly once.
 import { REWARD_RULES } from '../config/ProgressionConfig.js';
 
 export function createRewards({ saveSys, progress }) {
@@ -61,3 +61,4 @@ export function createRewards({ saveSys, progress }) {
     get wallet() { return D().wallet; },
     get lifetime() { return D().lifetimeCoins; } };
 }
+

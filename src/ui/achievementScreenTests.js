@@ -22,3 +22,4 @@ ok('msUntilNextDay: accepts ms, bad input = 0', msUntilNextDay(at(12).getTime())
 ok('countdownText', countdownText(5 * 3600e3 + 12 * 60e3) === 'Resets in 5h 12m' && countdownText(59e3) === 'Resets in 1m' && countdownText(0) === 'Resets now' && countdownText(NaN) === 'Resets now' && countdownText(24 * 3600e3) === 'Resets in 24h 0m');
 ok('dayLabel: valid is non-empty text, junk is empty', /Dec/.test(dayLabel('2026-12-19')) && dayLabel('unknown') === '' && dayLabel('') === '' && dayLabel(undefined) === '' && !/NaN|Invalid/.test(dayLabel('2026-12-19')));
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+

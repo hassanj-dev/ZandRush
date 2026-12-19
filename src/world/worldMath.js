@@ -43,3 +43,4 @@ export function nextWeather(mode, raining, timer, dt, rnd) {
   const now = !raining;
   return { raining: now, timer: now ? rnd(10, 16) : rnd(14, 22), toggled: true };
 }
+

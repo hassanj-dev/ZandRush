@@ -145,3 +145,4 @@ const coinsOnly = CHALLENGE_POOL.filter(c => c.id === 'coins25'), twoPool = CHAL
   const ch = createChallenges({ saveSys, rewards: { earn() {} }, pool: coinsOnly, count: 1, now: () => NaN, onComplete: () => { throw new Error('x'); } });
   ok('bad clock + throwing toast do not crash', ch.recordRun(win({ coins: 25 })).completed.length === 1 && ch.today().day === 'unknown'); }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+

@@ -90,3 +90,4 @@ export function createVehicleManager({ engine, store, state = {} }) {
   const vm = { group, equip, equipSelected, setPaint, setWheels, setTrail, updateFlames, modelCount, trailColor, tuning: tuningFor(getVehicle(STARTER_ID)), current: null };
   return vm;
 }
+

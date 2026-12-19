@@ -41,3 +41,4 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 { const n = mk(); n.push('hud'); n.push('pause'); n.push('confirm'); n.back(); n.back();
   ok('pause -> confirm -> back -> back returns to the bare HUD', eq(n.visible(), ['hud'])); }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+

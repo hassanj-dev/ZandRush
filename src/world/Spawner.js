@@ -66,3 +66,4 @@ export function createSpawner({ obstacles, traffic, powerups, ramps, levelManage
 
   return { spawnPattern, update };
 }
+

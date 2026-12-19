@@ -17,3 +17,4 @@ export const DEFAULT_TRAIL = 'fire';
 export const isHex = s => typeof s === 'string' && /^#[0-9a-fA-F]{6}$/.test(s);
 export const getWheel = id => WHEELS.find(w => w.id === id) || null;
 export const getTrail = id => TRAILS.find(t => t.id === id) || null;
+

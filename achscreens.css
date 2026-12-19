@@ -20,3 +20,4 @@
 .daily__note { margin: 0; text-align: center; }
 .menu-extra { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); margin-top: var(--s-2); }
 .menu-extra .btn { margin-top: 0; }
+

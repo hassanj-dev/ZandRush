@@ -1,5 +1,5 @@
-// ParticleSystem.js - pooled confetti and skid marks. (Foam and rail sparks live in SeaSystem.)
-// Phase 12 adds dust, smoke and nitro trails here.
+// ParticleSystem.js - bounded pools for confetti, skids, dust, smoke and nitro trails.
+// Geometry/materials are shared per pool; emitters recycle existing meshes instead of allocating during play.
 import { rnd } from '../utils.js';
 
 export function createParticles(engine) {
@@ -14,7 +14,6 @@ export function createParticles(engine) {
   }
   let confI = 0;
 
-  // finishZ = z of the active level's finish line (metres along the route)
   function burstConfetti(n, finishH, finishZ) {
     for (let k = 0; k < n; k++) {
       const c = conf[confI]; confI = (confI + 1) % CONF_N;
@@ -29,35 +28,88 @@ export function createParticles(engine) {
       c.life -= dt;
       const p = c.m.position;
       if (c.life <= 0 || p.y < 0.05) { c.m.visible = false; continue; }
-      c.vy = Math.max(c.vy - 14 * dt, -4);                      // flutter down slowly
+      c.vy = Math.max(c.vy - 14 * dt, -4);
       p.x += c.vx * dt; p.y += c.vy * dt; p.z += c.vz * dt;
       c.m.rotation.x += c.sp * dt; c.m.rotation.z += c.sp * 0.7 * dt;
     }
   }
   function clearConfetti() { conf.forEach(c => { c.m.visible = false; }); }
 
-  // ---- skid marks: fixed pool used as a ring buffer (the oldest mark is recycled), fading with age ----
+  // Skids use a fixed ring buffer. The oldest streak is reused when the pool is full.
   const SKID_N = 160, SKID_LIFE = 7, skids = [];
   const skidG = new THREE.PlaneGeometry(0.28, 0.9); skidG.rotateX(-Math.PI / 2);
+  const skidMat = new THREE.MeshBasicMaterial({ color: 0x15110e, transparent: true, opacity: 0.5, depthWrite: false });
   for (let i = 0; i < SKID_N; i++) {
-    const m = new THREE.Mesh(skidG, new THREE.MeshBasicMaterial({ color: 0x15110e, transparent: true, opacity: 0, depthWrite: false }));
-    m.visible = false; m.renderOrder = 1; scene.add(m);
-    skids.push({ m, age: 0 });
+    const m = new THREE.Mesh(skidG, skidMat);
+    m.visible = false; m.renderOrder = 1; scene.add(m); skids.push({ m, age: 0 });
   }
   let skidI = 0;
   function emitSkid(x, z, yaw) {
     const s = skids[skidI]; skidI = (skidI + 1) % SKID_N;
-    s.age = 0; s.m.position.set(x, 0.065, z); s.m.rotation.y = yaw; s.m.visible = true; s.m.material.opacity = 0.5;
+    s.age = 0; s.m.position.set(x, 0.065, z); s.m.rotation.y = yaw; s.m.scale.set(1, 1, 1); s.m.visible = true;
   }
   function updateSkids(dt) {
     for (const s of skids) {
       if (!s.m.visible) continue;
       s.age += dt;
       if (s.age >= SKID_LIFE) { s.m.visible = false; continue; }
-      s.m.material.opacity = 0.5 * (1 - s.age / SKID_LIFE);
+      // All skid meshes share a material, so fade them by flattening/slightly shrinking instead of changing opacity per mesh.
+      const fade = 1 - s.age / SKID_LIFE;
+      s.m.scale.set(0.35 + fade * 0.65, 1, 0.35 + fade * 0.65);
     }
   }
   function clearSkids() { skids.forEach(s => { s.m.visible = false; }); }
 
-  return { burstConfetti, updateConfetti, clearConfetti, emitSkid, updateSkids, clearSkids };
+  // Small pooled meshes: visual fade is approximated with size and upward drift so every particle can share a material.
+  const effectGeometry = new THREE.SphereGeometry(0.16, 6, 5);
+  const effectDefs = {
+    dust:  { count: 56, color: 0xd9b58c, opacity: 0.34, life: [0.28, 0.6], scale: [0.5, 1.2], gravity: 0.9 },
+    smoke: { count: 40, color: 0x4d5662, opacity: 0.32, life: [0.35, 0.8], scale: [0.65, 1.55], gravity: -0.35 },
+    nitro: { count: 64, color: 0x38d6b3, opacity: 0.82, life: [0.16, 0.34], scale: [0.32, 0.8], gravity: 0.15 }
+  };
+  const effects = {}, effectNext = { dust: 0, smoke: 0, nitro: 0 };
+  for (const [kind, def] of Object.entries(effectDefs)) {
+    const material = new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: def.opacity, depthWrite: false, fog: false });
+    const pool = [];
+    for (let i = 0; i < def.count; i++) {
+      const mesh = new THREE.Mesh(effectGeometry, material);
+      mesh.visible = false; mesh.renderOrder = 2; scene.add(mesh);
+      pool.push({ mesh, life: 0, maxLife: 1, vx: 0, vy: 0, vz: 0, baseScale: 1, gravity: def.gravity });
+    }
+    effects[kind] = pool;
+  }
+  function emitEffect(kind, x, y, z, intensity = 1) {
+    const pool = effects[kind], def = effectDefs[kind];
+    if (!pool) return;
+    const p = pool[effectNext[kind]]; effectNext[kind] = (effectNext[kind] + 1) % pool.length;
+    const i = Math.max(0.25, Math.min(2.5, Number(intensity) || 1));
+    p.life = p.maxLife = rnd(def.life[0], def.life[1]); p.gravity = def.gravity;
+    p.baseScale = rnd(def.scale[0], def.scale[1]) * i;
+    p.mesh.scale.setScalar(p.baseScale); p.mesh.position.set(x, Math.max(0.03, y), z); p.mesh.visible = true;
+    if (kind === 'nitro') { p.vx = rnd(-1.4, 1.4) * i; p.vy = rnd(-0.3, 1.2); p.vz = rnd(-9, -4) * i; }
+    else if (kind === 'smoke') { p.vx = rnd(-2.5, 2.5); p.vy = rnd(0.8, 3.2); p.vz = rnd(-2.3, 0.6); }
+    else { p.vx = rnd(-2.8, 2.8) * i; p.vy = rnd(0.2, 1.8); p.vz = rnd(-2.2, 0.8); }
+  }
+  const emitDust = (x, y, z, intensity = 1) => emitEffect('dust', x, y, z, intensity);
+  const emitSmoke = (x, y, z, intensity = 1) => emitEffect('smoke', x, y, z, intensity);
+  const emitNitro = (x, y, z, intensity = 1) => emitEffect('nitro', x, y, z, intensity);
+  function updateEffects(dt) {
+    for (const pool of Object.values(effects)) for (const p of pool) {
+      if (!p.mesh.visible) continue;
+      p.life -= dt;
+      if (p.life <= 0) { p.mesh.visible = false; continue; }
+      p.vy -= p.gravity * dt;
+      const pos = p.mesh.position;
+      pos.x += p.vx * dt; pos.y = Math.max(0.025, pos.y + p.vy * dt); pos.z += p.vz * dt;
+      const f = Math.max(0.04, p.life / p.maxLife);
+      p.mesh.scale.setScalar(p.baseScale * f);
+    }
+  }
+  function clearEffects() { for (const pool of Object.values(effects)) for (const p of pool) p.mesh.visible = false; }
+
+  return {
+    burstConfetti, updateConfetti, clearConfetti,
+    emitSkid, updateSkids, clearSkids,
+    emitDust, emitSmoke, emitNitro, updateEffects, clearEffects
+  };
 }

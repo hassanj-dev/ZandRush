@@ -30,7 +30,7 @@ ok('defaults: auto quality, vibration OFF, touch UI on', eq(sanitize(null), { ..
   const state = {}, doc = { documentElement: { dataset: {} } }, apply = createApplier({ engine, ui, state, doc });
   apply({ ...DEFAULTS });
   ok('auto quality at boot leaves the engine alone (?q=N keeps working)', engine.last === undefined && engine.qLocked === false);
-  ok('prefs reach the game state', eq(state.prefs, { steer: 1, cam: 1, zones: true }) && doc.documentElement.dataset.touchUi === 'on' && ui.scale === 1 && ui.reduce === null);
+  ok('prefs reach the game state', eq(state.prefs, { steer: 1, cam: 1, zones: true, reduceMotion: false }) && doc.documentElement.dataset.touchUi === 'on' && ui.scale === 1 && ui.reduce === null);
   apply({ ...DEFAULTS, quality: 'high', reduceMotion: 'on', touchButtons: false, uiScale: 1.1 });
   ok('manual quality locks auto-step-down and sets the level', engine.last === 2 && engine.qLocked === true && ui.reduce === true && doc.documentElement.dataset.touchUi === 'off' && ui.scale === 1.1);
   apply({ ...DEFAULTS, quality: 'low', reduceMotion: 'off' });

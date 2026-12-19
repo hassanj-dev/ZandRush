@@ -1,4 +1,4 @@
-﻿"""Desert Delivery asset setup (Windows / Mac / Linux).
+"""Desert Delivery asset setup (Windows / Mac / Linux).
 
 Usage, from the game folder (where index.html and style.css are):
     python setup_assets.py                 # zips are in this same folder
@@ -76,4 +76,5 @@ for zipname, (prefix, names) in MODELS.items():
 
 print("Done. models/: %d files" % len(os.listdir(os.path.join(OUT, "models"))))
 print("NOTE: car models (hatchback-sports, race, delivery, van, sedan, taxi, suv, cone) must already be in models/.")
+
 

@@ -34,3 +34,4 @@ export function createAchievementsScreen({ ui, achievements, onBack, id = 'achie
   ui.register({ id, el, onShow: render, onBack: () => { if (ui.canBack()) return; if (onBack) onBack(); return false; } });
   return { el, refresh: render, open() { render(); ui.show(id); } };
 }
+

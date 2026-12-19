@@ -22,3 +22,4 @@ export function endlessResultView(res) {
   return { title: 'Run Over', distance, distanceText: fmt(distance) + ' m', rows, records,
     reward: coins === null ? null : { coins, bonus: num(e.bonus) }, reasonText: 'Your vehicle was wrecked.' };
 }
+

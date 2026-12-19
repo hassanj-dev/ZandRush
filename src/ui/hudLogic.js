@@ -19,3 +19,4 @@ export function heartStates(hearts, max) {
   return Array.from({ length: m }, (_, i) => i < h);
 }
 export const lowHealth = (hearts, max) => max > 1 && hearts === 1;
+

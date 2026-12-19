@@ -1,4 +1,4 @@
-﻿// SaveSystem.js - versioned, safe, migrating save. No THREE, no DOM.
+// SaveSystem.js - versioned, safe, migrating save. No THREE, no DOM.
 // createSaveSystem(storage) works with window.localStorage or any {getItem,setItem,removeItem}.
 import { SAVE_KEY, LEGACY_BEST_KEY, SAVE_VERSION } from '../config/ProgressionConfig.js';
 
@@ -177,3 +177,4 @@ export function createSaveSystem(storage) {
     get writeBlocked() { return writeBlocked; }
   };
 }
+

@@ -35,3 +35,4 @@ const ok = (n, c) => { c ? pass++ : fail++; console.log((c ? 'PASS  ' : 'FAIL  '
   new G().load('models/ok2.glb', m => { ok('counted before caller callback runs', t.snapshot().done === 2); });
   ok('missing GLTFLoader is handled', hookGLTFLoader({}, t) === false); }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+

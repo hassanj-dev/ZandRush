@@ -29,3 +29,4 @@ export function createEndlessResult({ ui, onRetry, onMenu, id = 'endlessOver' })
     hide() { ui.hide(id); }
   };
 }
+

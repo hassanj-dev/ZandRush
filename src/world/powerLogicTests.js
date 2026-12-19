@@ -83,3 +83,4 @@ ok('mega replaces the nitro chip (one boost chip)', activeChips(mk({ boost: 4, m
 ok('held-key keepalive (0.15 s) shows no flickering chip', activeChips(mk({ boost: 0.15 })).length === 0);
 ok('nothing active -> no chips', activeChips(mk()).length === 0);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+

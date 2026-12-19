@@ -1,4 +1,4 @@
-﻿// LevelManager.js - turns level data into geometry (boundaries, sea zones) and tracks the ACTIVE level.
+// LevelManager.js - turns level data into geometry (boundaries, sea zones) and tracks the ACTIVE level.
 // No THREE, no DOM: testable in Node.
 import { BAND } from '../config/GameConfig.js';
 
@@ -60,3 +60,4 @@ export function createLevelManager(defs) {
     biomeAt, onBridge
   };
 }
+

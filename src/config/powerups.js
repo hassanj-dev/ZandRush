@@ -27,3 +27,4 @@ export const POWERUPS = {
   life:   { id: 'life',   name: 'Extra Life', duration: 0,  stacking: 'instant',   icon: 'heart',  color: '#F06464', spawnWeight: 5,  minProgress: 0.15, score: 0, meter: 0, toast: 'EXTRA LIFE!', hint: '+1 heart' }
 };
 export const MAX_EXTRA_HEARTS = 2;      // Extra Life can raise max hearts at most this far above the level's own maxHealth
+

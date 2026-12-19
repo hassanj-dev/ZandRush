@@ -37,3 +37,4 @@ export function dayLabel(key) {
   const d = new Date(+m[1], +m[2] - 1, +m[3]);
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 }
+

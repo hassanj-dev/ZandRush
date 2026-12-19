@@ -13,3 +13,4 @@ export const ACHIEVEMENTS = [
   { id: 'ocean_explorer',    name: 'Ocean Explorer',    desc: 'Cross the ocean bridge and deliver your cargo.',      icon: 'waves',  counter: 'oceanDeliveries',   target: 1,    reward: 100 },
   { id: 'campaign_complete', name: 'Campaign Complete', desc: 'Complete every campaign mission.',                    icon: 'trophy', counter: 'campaignComplete',  target: 1,    reward: 500 }
 ];
+

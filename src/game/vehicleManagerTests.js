@@ -87,3 +87,4 @@ ok('cosmetics refused for a non-owned car', (() => { vm.equip('van'); const r = 
 selected = 'taxi'; vm.equipSelected();
 ok('equipSelected follows the store', vm.current.id === 'taxi' && vm.modelCount() === 1);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+

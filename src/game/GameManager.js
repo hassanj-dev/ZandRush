@@ -19,14 +19,15 @@ import { createTracker } from '../campaign/MissionTracker.js'; /*7B*/
 import { buildResults, claimInput, summaryLines } from '../campaign/MissionResults.js';
 import { COIN_STREAK, onCoin, driftComboGain } from './comboLogic.js'; /*6C*/
 import { endlessCruise, endlessRamp, endlessBonus } from '../world/endlessLogic.js'; /*11*/
+import { timeTrialReward } from '../world/timeTrialLogic.js'; /*11.4*/
 
-export function createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles, rewards, achievements, challenges, endlessStore }) {
+export function createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles, rewards, achievements, challenges, endlessStore, timeTrialStore }) {
   const { scene, camera, sun, headlight } = engine;
   const W = weather.W;
 
   let best = 0;
   try { best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch (e) {}
-  let railCd = 0, winT = 0, winWave = 0, flames = [], skidAcc = 0;
+  let railCd = 0, winT = 0, winWave = 0, flames = [], skidAcc = 0, effectAcc = 0, lastBiome = null;
 
   const playerGroup = vehicles.group;                         // the vehicle manager owns the car model, flames and group
   playerGroup.add(headlight, headlight.target);
@@ -40,10 +41,15 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
 
   const levelLength = () => (levelManager.active ? levelManager.active.length : 0);
   const isEndless = () => !!(levelManager.active && levelManager.active.endless);   // Phase 11: no finish line, difficulty from distance
+  const isTimeTrial = () => !!(levelManager.active && levelManager.active.timeTrial); // Phase 11.4: timed route with a saved personal best
   const tracker = createTracker();                            // per-run mission counters (7.6)
   let runToken = 0, lastResults = null;                       // RewardManager claim token + last results object (7.8)
 
   function addCombo(n = 1) { S.combo += n; S.comboT = COMBO_TIME; tracker.combo(S.combo); hud.updateCombo(); }
+  function cameraImpulse(amount) {
+    const reduced = !!(S.prefs && S.prefs.reduceMotion);
+    S.shake = Math.max(S.shake, amount * (reduced ? 0.22 : 1));
+  }
 
   // ---------- level loading ----------
   function loadActive(id) {
@@ -74,31 +80,32 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     e.vz = (e.vz || 0) + extraVz;
   }
   function hurt(e) {
-    if (absorbHit(S)) { tracker.shield(); knock(e, 0); S.invuln = 1; S.shake = Math.max(S.shake, 0.3); hud.pop('SHIELD BLOCKED!'); return; }   // shield: absorbs one hit, then pops
+    if (absorbHit(S)) { tracker.shield(); knock(e, 0); S.invuln = 1; cameraImpulse(0.3); particles.emitSmoke(S.px, S.py + 0.45, S.pz, 0.8); hud.pop('SHIELD BLOCKED!'); hud.floatPopup('SHIELD', 'pickup', S.px); return; }   // shield: absorbs one hit, then pops
     if (S.drifting) endDrift();
     const dm = applyDamage(S.dmg || 0, vehicles.tuning.durability); S.dmg = dm.acc; S.hearts = Math.max(0, S.hearts - dm.lost); tracker.hit(dm.lost); S.coinStreak = 0;   // durability scales damage
     S.invuln = INVULN_TIME; S.hitSlow = 0.9; S.speed *= hitSpeedMul(vehicles.tuning.durability);
     S.vx = hitKnock(S.px, e.x, S.speed) * hitKnockMul(vehicles.tuning.durability);                      // shove sideways, away from what we hit
-    S.combo = 0; hud.updateCombo(); S.shake = 0.7;
+    S.combo = 0; hud.updateCombo(); cameraImpulse(0.7);
     knock(e, 0);
-    hud.flashRed(); hud.updateHearts();                       // TODO visual: hit feedback (Phase 12)
+    particles.emitSmoke(S.px, S.py + 0.55, S.pz, 1.8);
+    hud.flashRed(); hud.updateHearts(); hud.floatPopup('HIT', 'danger', S.px); // Phase 12: silent collision feedback
     if (S.hearts <= 0) endGame(false);
   }
   function smash(e) {
-    knock(e, 12); S.shake = Math.max(S.shake, 0.35);
-    S.score += 30 * mult(); addCombo(1); hud.pop('SMASH! +' + 30 * mult());
+    knock(e, 12); cameraImpulse(0.35); particles.emitDust(e.x, 0.35, e.z, 1.2);
+    S.score += 30 * mult(); addCombo(1); hud.pop('SMASH! +' + 30 * mult()); hud.floatPopup('+' + (30 * mult()), 'score', e.x);
   }
   function nearMiss() {
-    S.closeCalls++; tracker.closeCall(); addCombo(1); S.score += 50 * mult(); hud.pop('CLOSE CALL! +' + 50 * mult());
+    S.closeCalls++; tracker.closeCall(); addCombo(1); S.score += 50 * mult(); hud.pop('CLOSE CALL! +' + 50 * mult()); hud.floatPopup('+' + (50 * mult()), 'score', S.px);
     S.nitro = addNitro(S.nitro, NITRO.closeCallFill);
   }
   function railHit(side) {
     if (railCd > 0) return;
-    railCd = 0.35; S.vx = -side * 6; S.speed *= 0.88; S.shake = Math.max(S.shake, 0.45);
+    railCd = 0.35; S.vx = -side * 6; S.speed *= 0.88; cameraImpulse(0.45); particles.emitSmoke(S.px, S.py + 0.25, S.pz, 1.2);
     if (S.combo > 0) { S.combo = 0; hud.updateCombo(); }
     if (S.drifting) endDrift();
     sea.burstSparks(side * (RAIL_X - RAIL_THICK / 2), S.pz, side);
-    hud.pop('CLANG!');
+    hud.pop('CLANG!'); hud.floatPopup('RAIL HIT', 'danger', S.px);
   }
 
   // ---------- power-ups (table: config/powerups.js, rules: world/powerLogic.js) ----------
@@ -111,10 +118,13 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     if (r.hearts) hud.updateHearts();
     if (def.toast) hud.toast(def.toast, 1000);
     hud.pop(r.note);
+    if (r.score) hud.floatPopup('+' + r.score, 'score', S.px);
+    hud.floatPopup(def.name || r.note || 'PICKUP', 'pickup', S.px);
   }
 
   function collectCoin() {
     S.coins++; tracker.coin(); addCombo(1); S.score += 10 * mult(); hud.updateCoins();
+    hud.floatPopup('+1 COIN', 'coin', S.px); hud.floatPopup('+' + Math.round(10 * mult()), 'score', S.px);
     const c = onCoin(S.coinStreak); S.coinStreak = c.streak; S.coinStreakT = COIN_STREAK.window;
     if (c.bonus) { S.score += c.bonus; hud.pop('COIN STREAK x' + c.streak + ' +' + c.bonus); }
   }
@@ -169,8 +179,8 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
   // ---------- run flow ----------
   function resetGame() {
     const level = levelManager.active;
-    store.clear(); env.clearScenery(); sea.clearSea(); particles.clearConfetti(); particles.clearSkids(); tracker.start();
-    skidAcc = 0; winT = 0; winWave = 0; railCd = 0; S.perfWarm = 0; S.dmg = 0;
+    store.clear(); env.clearScenery(); sea.clearSea(); particles.clearConfetti(); particles.clearSkids(); particles.clearEffects(); hud.clearFloaters(); tracker.start();
+    skidAcc = 0; effectAcc = 0; winT = 0; winWave = 0; railCd = 0; S.perfWarm = 0; S.dmg = 0;
     Object.assign(S, {
       px: 0, pz: 0, vx: 0, steerIn: 0, speed: BASE_SPEED, time: 0,
       maxHearts: level.maxHealth, hearts: level.maxHealth,
@@ -180,19 +190,23 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
       score: 0, combo: 0, comboT: 0, closeCalls: 0, shake: 0, coinStreak: 0, coinStreakT: 0
     });
     shakeOff.set(0, 0, 0); camera.position.set(16, 17, -16); lookPos.set(0, 0, 8);
-    input.reset();
-    weather.reset();
-    hud.reset();
+    input.reset(); hud.cancelSequence();
+    weather.reset(); lastBiome = weather.wx.curBiome;
+    hud.reset(); hud.setMode(isTimeTrial() ? 'timeTrial' : isEndless() ? 'endless' : 'campaign'); hud.updateTimeTrialTime(0);
   }
 
   function start(id) {
-    if (!S.loaded || S.state === 'play') return;
+    if (!S.loaded || S.state === 'play' || S.state === 'ready') return;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     loadActive(Number.isInteger(id) ? id : S.levelId);
     resetGame();
-    S.state = 'play'; lastResults = null; runToken = rewards ? rewards.startRun(S.levelId) : 0;   // one claim token per mission start
-    hud.hideMenu(); hud.hideEnd(); hud.touchShow(true);
-    hud.toast('GO!', 900);
+    S.state = 'ready'; lastResults = null; runToken = rewards && !isTimeTrial() ? rewards.startRun(S.levelId) : 0; // time trial uses its own finish payout
+    hud.setMode(isTimeTrial() ? 'timeTrial' : isEndless() ? 'endless' : 'campaign');
+    hud.hideMenu(); hud.hideEnd(); hud.touchShow(false);
+    hud.startSequence(isTimeTrial() ? 'TIME TRIAL' : isEndless() ? 'ENDLESS DRIVE' : 'DELIVERY', () => {
+      if (S.state !== 'ready') return;
+      S.state = 'play'; hud.touchShow(true);
+    });
   }
 
   function endGame(won) {
@@ -200,13 +214,33 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     if (S.drifting) endDrift();
     tracker.stop();
     S.state = won ? 'win' : 'over';
-    const finalScore = Math.floor(S.score), isBest = !isEndless() && finalScore > best;   // endless keeps its own bests (EndlessStore)
+    const timeTrial = isTimeTrial();
+    const finalScore = Math.floor(S.score), isBest = !isEndless() && !timeTrial && finalScore > best; // each specialist mode has its own record
     if (isBest) { best = finalScore; try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {} }
     hud.updateBest(best);
     const res = buildResults({ level: levelManager.active, won, stats: tracker.snapshot(), score: finalScore, reason: won ? 'finished' : 'destroyed' });
-    res.bestScore = best; res.newBest = isBest;                // (legacy global best until Phase 9 shows per-mission bests)
-    res.payout = rewards && runToken ? rewards.claim(runToken, claimInput(res)) : null;   // pays exactly once per token
-    runToken = 0; lastResults = res;
+    res.bestScore = best; res.newBest = isBest;
+    if (timeTrial) {
+      const elapsed = res.time;
+      if (won) {
+        const roadCoins = Math.max(0, Math.floor(res.coins));   // fix12: 1:1 like the campaign
+        if (false) rewards.earn(0);   // fix12: paid below, after the record is known
+        const record = timeTrialStore ? timeTrialStore.record(elapsed) : { newBestTime: false, bestTime: 0 };
+        const reward = record.newBestTime ? timeTrialReward(elapsed) : Math.min(25, timeTrialReward(elapsed));   // fix12: full tier only for a new personal best (no farming)
+        if (rewards) rewards.earn(roadCoins + reward);
+        hud.updateTimeTrialBest(record.bestTime);
+        res.payout = { coins: roadCoins + reward, xp: 0, parts: [{ label: 'Coins collected', coins: roadCoins }, { label: 'Time reward', coins: reward }] };
+        res.timeTrial = { time: elapsed, bestTime: record.bestTime, newBestTime: record.newBestTime, reward };
+      } else {
+        res.payout = null;
+        res.timeTrial = { time: elapsed, bestTime: timeTrialStore ? timeTrialStore.getBest() : 0, newBestTime: false, reward: 0 };
+      }
+      runToken = 0;
+    } else {
+      res.payout = rewards && runToken ? rewards.claim(runToken, claimInput(res)) : null; // pays exactly once per token
+      runToken = 0;
+    }
+    lastResults = res;
     if (isEndless()) {                                         // Phase 11: distance bonus + own bests
       const dist = Math.floor(S.pz), bonus = endlessBonus(dist);
       if (bonus > 0 && rewards) { rewards.earn(bonus); if (res.payout) { res.payout.coins += bonus; res.payout.parts.push({ label: 'Distance bonus', coins: bonus }); } }
@@ -215,10 +249,10 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     if (achievements || challenges) {                          // Phase 10: after rewards.claim(), so progress already knows the mission is done
       const lv = levelManager.active, snap = tracker.snapshot();
       const run = { ...res, boostTime: snap.boostTime, hearts: S.hearts, maxHearts: S.maxHearts, length: lv.length, levelId: lv.id, biomes: lv.segments.map(s => s.biome) };
-      const a = achievements ? achievements.recordRun(run) : { unlocked: [] }, c = challenges ? challenges.recordRun(run) : { completed: [] };
+      const a = achievements && !timeTrial ? achievements.recordRun(run) : { unlocked: [] }, c = challenges ? challenges.recordRun(run) : { completed: [] };
       res.unlocked = a.unlocked; res.challengesDone = c.completed;   // available to the result screen
     }
-    if (won) { winT = 0; winWave = 0; particles.burstConfetti(90, env.finishH, levelLength()); hud.toast('\u{1F3C1} FINISH!', 2200); }
+    if (won) { winT = 0; winWave = 0; particles.burstConfetti(90, env.finishH, levelLength()); hud.toast(timeTrial ? 'TIME TRIAL COMPLETE!' : 'FINISH!', 2200); }
     hud.hideCombo(); hud.clearPowers();
     hud.setEnd(won ? 'DELIVERED! \u{1F3C1}' : 'GAME OVER', summaryLines(res).join('<br>') + (isBest ? '<br>New best score!' : ''));
     hud.touchShow(false);
@@ -234,6 +268,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
   function onModelsReady() {
     buildPlayer();
     env.placeFinishGate();
+    if (timeTrialStore) hud.updateTimeTrialBest(timeTrialStore.getBest());
     S.loaded = true;
     hud.setReady();
   }
@@ -257,7 +292,8 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
   function onLand(impact) {
     const t = S.airT, hard = Math.min(impact, 14);
     S.airT = 0; S.suspV = -hard * 0.12; S.pitchV += hard * 0.05;       // suspension compresses, nose dips
-    S.shake = Math.max(S.shake, Math.min(0.5, impact * 0.03));
+    cameraImpulse(Math.min(0.5, impact * 0.03));
+    particles.emitDust(S.px, 0.18, S.pz - S.hd * 0.5, Math.min(1.8, impact / 7));
     if (S.state === 'play' && t >= 0.45) {
       const pts = Math.round(t * 100 * mult());
       S.score += pts; addCombo(1); S.nitro = addNitro(S.nitro, 10); hud.pop('AIR ' + t.toFixed(1) + 's +' + pts);
@@ -271,6 +307,11 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     const dir = playing ? input.getDir() : 0;
     let throttle = false, brake = false;
     weather.update(dt);
+    if (playing) {
+      const biomeNow = weather.wx.curBiome;
+      if (lastBiome && biomeNow && biomeNow !== lastBiome && weather.BIOMES[biomeNow]) { /* fix12 banner */ }   // WeatherSystem already announces the biome
+      lastBiome = biomeNow || lastBiome;
+    }
 
     if (playing) {
       S.invuln = Math.max(0, S.invuln - dt);
@@ -278,7 +319,8 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
       S.magnet = Math.max(0, S.magnet - dt); S.hitSlow = Math.max(0, S.hitSlow - dt);
       if (S.combo > 0) { S.comboT -= dt; if (S.comboT <= 0) { S.combo = 0; hud.updateCombo(); } }
       S.coinStreakT = Math.max(0, S.coinStreakT - dt); if (S.coinStreakT === 0) S.coinStreak = 0;
-      tracker.tick(dt);                                       // mission time: only advances while playing (pause freezes it)
+      tracker.tick(dt);                                       // only advances during live play, so the Time Trial clock freezes on pause
+      if (isTimeTrial()) hud.updateTimeTrialTime(tracker.snapshot().time);
 
       // nitro: Shift / NITRO button burns the meter; S.boost is the boost timer (also set by pickups)
       const nt = stepNitro(S.nitro, S.boost, input.getNitro(), dt);
@@ -318,8 +360,26 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
         }
       } else skidAcc = 0;
 
+      // Phase 12: emit bounded, recycled trail particles at a low fixed cadence.
+      if (!air && (S.drifting || S.boost > 0 || (brake && S.speed > 16))) {
+        effectAcc += dt;
+        while (effectAcc >= 0.055) {
+          effectAcc -= 0.055;
+          const rearZ = S.pz - S.hd * 0.72;
+          if (S.drifting) {
+            particles.emitDust(S.px - S.hw * 0.55, 0.12, rearZ, 1.1);
+            particles.emitDust(S.px + S.hw * 0.55, 0.12, rearZ, 1.1);
+          }
+          if (brake && S.speed > 16) particles.emitSmoke(S.px, 0.22, rearZ, 0.7);
+          if (S.boost > 0) {
+            particles.emitNitro(S.px - S.hw * 0.35, 0.22 + S.py, rearZ, 1.0);
+            particles.emitNitro(S.px + S.hw * 0.35, 0.22 + S.py, rearZ, 1.0);
+          }
+        }
+      } else effectAcc = 0;
+
       S.score += S.speed * dt * 0.4 * mult();
-    } else if (S.state === 'menu') { S.speed = 0; S.vx = 0; S.steerIn = 0; }
+    } else if (S.state === 'menu' || S.state === 'ready') { S.speed = 0; S.vx = 0; S.steerIn = 0; }
     else { S.speed *= Math.exp(-2.5 * dt); S.vx *= Math.exp(-6 * dt); S.steerIn *= Math.exp(-6 * dt); }
 
     railCd = Math.max(0, railCd - dt);
@@ -379,7 +439,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     env.updateScenery();
     weather.updateFX(dt);
     sea.updateWater(); sea.updateBoats(dt); sea.updateFoam(dt); sea.updateSparks(dt);
-    particles.updateConfetti(dt); particles.updateSkids(dt);
+    particles.updateConfetti(dt); particles.updateSkids(dt); particles.updateEffects(dt);
 
     sun.position.set(S.px + 14, 30, S.pz - 8);
     sun.target.position.set(S.px, 0, S.pz + 4);
@@ -392,7 +452,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     camera.position.z += (S.pz - 16 - camera.position.z) * k;
     lookPos.x += (S.px - lookPos.x) * k; lookPos.z += (S.pz + 8 - lookPos.z) * k;
     lookPos.y += (S.py * 0.6 - lookPos.y) * k;
-    const sh = S.shake + (S.boost > 0 ? 0.08 : 0);
+    const sh = S.shake + (S.boost > 0 && !(S.prefs && S.prefs.reduceMotion) ? 0.08 : 0);
     if (sh > 0.01) { shakeOff.set((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh); camera.position.add(shakeOff); }
     S.shake *= Math.exp(-6 * dt);
     camera.lookAt(lookPos);
@@ -405,3 +465,4 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
   return { init, start, update, onModelsReady, resetGame, loadActive, getBest: () => best, getResults: () => lastResults,
     givePower: id => { if (!POWERUPS[id]) return null; collectPower({ type: id }); return { boost: +S.boost.toFixed(1), mega: +S.mega.toFixed(1), shield: +S.shield.toFixed(1), slowmo: +S.slowmo.toFixed(1), magnet: +S.magnet.toFixed(1), hearts: S.hearts, maxHearts: S.maxHearts }; } };
 }
+

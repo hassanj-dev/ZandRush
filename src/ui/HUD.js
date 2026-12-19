@@ -7,6 +7,7 @@ import { activeChips } from '../world/powerLogic.js';
 import { ICONS } from '../config/powerups.js';
 import { icon } from './icons.js';
 import { kmh, objectiveInfo, coinTargetText, coinsDone, heartStates, lowHealth } from './hudLogic.js';
+import { formatTimeTrialTime } from '../world/timeTrialLogic.js';
 
 const BIOME_ICONS = { desert: '\u{1F335}', green: '\u{1F333}', jungle: '\u{1F334}', sea: '\u{1F309}' };   // menu route tiles (replaced in 9.3)
 
@@ -15,7 +16,10 @@ const firstIcon = (names, cls = '') => { for (const n of names) { const m = icon
 
 export function createHUD() {
   let toastTimer, curLevel = null, pauseHandler = null;
+  let sequenceId = 0;
+  const sequenceTimers = [], floaters = new Map();
   let lastScore = -1, lastNitro = -1, lastDrift = null, lastWet = null, lastKmh = -1, lastObj = '', lastBoost = null;
+  let bestScoreValue = 0, bestTimeTrialValue = 0;
   const chips = new Map();                                   // power-up name -> { el, t, last }
 
   // swap the emoji in the static HTML for sprite icons (the emoji stay if an icon name is missing)
@@ -40,6 +44,63 @@ export function createHUD() {
   }
   function flashRed() { const f = $('flash'); f.classList.add('on'); void f.offsetWidth; f.classList.remove('on'); }
 
+  function reduceMotion() {
+    const attr = document.documentElement && document.documentElement.dataset.reduceMotion;
+    if (attr === 'true') return true;
+    if (attr === 'false') return false;
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
+  }
+  function cancelSequence() {
+    sequenceId++;
+    while (sequenceTimers.length) clearTimeout(sequenceTimers.pop());
+  }
+  function startSequence(label, onStart) {
+    cancelSequence();
+    const id = sequenceId;
+    if (reduceMotion()) { toast(label, 700); onStart(); return; }
+    toast(label, 560);
+    ['3', '2', '1', 'GO!'].forEach((word, i) => {
+      sequenceTimers.push(setTimeout(() => {
+        if (id !== sequenceId) return;
+        toast(word, 520);
+        if (i === 3) onStart();
+      }, 560 * (i + 1)));
+    });
+  }
+  function floatPopup(text, kind = 'score', lateral = 0) {
+    const layer = $('floatingLayer');
+    if (!layer || !text) return;
+    const el = document.createElement('div');
+    el.className = `float-popup float-popup--${kind}`;
+    el.textContent = String(text);
+    el.style.left = `${Math.max(10, Math.min(90, 50 - (Number(lateral) || 0) * 2.8))}%`;
+    el.style.top = kind === 'danger' ? '53%' : '61%';
+    if (reduceMotion()) el.classList.add('reduce-motion');
+    layer.appendChild(el);
+    while (floaters.size >= 6) { const [old, t] = floaters.entries().next().value; clearTimeout(t); old.remove(); floaters.delete(old); }   // fix12: cap DOM popups
+    const timer = setTimeout(() => { el.remove(); floaters.delete(el); }, reduceMotion() ? 520 : 1050);
+    floaters.set(el, timer);
+  }
+  function clearFloaters() {
+    for (const [el, timer] of floaters) { clearTimeout(timer); el.remove(); }
+    floaters.clear();
+  }
+  function setMode(mode) {
+    const el = $('timeTrialTimer');
+    if (el) el.classList.toggle('show', mode === 'timeTrial');
+    if (document.documentElement) document.documentElement.dataset.driveMode = mode || 'campaign';
+  }
+  function updateTimeTrialTime(seconds) {
+    const el = $('timeTrialTime');
+    if (!el) return;
+    const text = formatTimeTrialTime(seconds);
+    if (el.textContent !== text) el.textContent = text;
+  }
+  function transitionBanner(label) {
+    const name = String(label || 'NEW BIOME').replace(/^\S+\s+/, '').toUpperCase();
+    toast('ENTERING ' + name, 1200);
+  }
+
   function updateHearts() {
     const heart = firstIcon(['heart'], 'ic--fill') || '\u2764\uFE0F', el = $('hearts');
     el.innerHTML = heartStates(S.hearts, S.maxHearts).map(on => `<span class="heart${on ? '' : ' lost'}">${heart}</span>`).join('');
@@ -50,11 +111,20 @@ export function createHUD() {
     $('coinCount').textContent = S.coins;
     $('coins').classList.toggle('done', coinsDone(S.coins, curLevel));
   }
-  function updateBest(best) { $('best').textContent = best ? 'Best score: ' + best : ''; }
+  function renderBests() {
+    const lines = [];
+    if (bestScoreValue > 0) lines.push('Best score: ' + bestScoreValue);
+    if (bestTimeTrialValue > 0) lines.push('Time Trial PB: ' + formatTimeTrialTime(bestTimeTrialValue));
+    $('best').textContent = lines.join('  ·  ');
+  }
+  function updateBest(best) { bestScoreValue = Math.max(0, Math.floor(Number(best) || 0)); renderBests(); }
+  function updateTimeTrialBest(seconds) { bestTimeTrialValue = Math.max(0, Number(seconds) || 0); renderBests(); }
   function updateCombo() {
     const el = $('combo');
-    if (S.combo >= 2) { el.classList.add('show'); $('comboText').textContent = `COMBO \u00D7${mult()}  (${S.combo})`; }
-    else el.classList.remove('show');
+    if (S.combo >= 2) {
+      el.classList.add('show'); $('comboText').textContent = `COMBO \u00D7${mult()}  (${S.combo})`;
+      el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse');
+    } else el.classList.remove('show', 'pulse');
   }
   function hideCombo() { $('combo').classList.remove('show'); }
   function setWeatherTag(text) { $('weatherTag').textContent = text; }
@@ -135,6 +205,8 @@ export function createHUD() {
 
   // run reset: counters, powers, progress
   function reset() {
+    clearTimeout(toastTimer); toastTimer = 0;
+    $('toast').classList.remove('show'); $('toast').textContent = '';
     lastScore = -1; lastNitro = -1; lastDrift = null; lastWet = null; lastKmh = -1; lastObj = ''; lastBoost = null;
     updateHearts(); updateCoins(); updateCombo(); clearPowers(); setProgress(0);
     setNitro(S.nitro); setDrift(false); setWet(false); updateSpeedo(); updateObjective();
@@ -156,8 +228,10 @@ export function createHUD() {
   const onPause = fn => { pauseHandler = fn; if (pauseBtn) pauseBtn.hidden = !fn; };
 
   return {
-    toast, pop, flashRed, updateHearts, updateCoins, updateBest, updateCombo, hideCombo, clearPowers,
+    toast, pop, flashRed, floatPopup, clearFloaters, startSequence, cancelSequence, transitionBanner, setMode, updateTimeTrialTime,
+    updateHearts, updateCoins, updateBest, updateTimeTrialBest, updateCombo, hideCombo, clearPowers,
     setWeatherTag, setProgress, perFrame, buildRoute, reset, setWet, setDrift, setNitro,
     hideMenu, hideEnd, showEnd, setEnd, touchShow, setReady, setDirButtons, onPause
   };
 }
+

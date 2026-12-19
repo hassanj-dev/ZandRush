@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { timeTrialResultView } from './timeTrialResultLogic.js';
+const won = timeTrialResultView({ won: true, score: 1200, coins: 4, payout: { coins: 504 }, timeTrial: { time: 32.2, bestTime: 32.2, newBestTime: true, reward: 500 } });
+assert.equal(won.won, true);
+assert.equal(won.newBest, true);
+assert.equal(won.reward, 500);
+assert.equal(won.payout, 504);
+assert.equal(won.rows[0].value, '0:32.2');
+assert.equal(won.rows[1].value, '0:32.2');
+const lost = timeTrialResultView({ won: false, timeTrial: { time: 11.9, bestTime: 32.2, reward: 0 } });
+assert.equal(lost.won, false);
+assert.equal(lost.newBest, false);
+assert.equal(lost.rows[1].value, '0:32.2');
+assert.equal(lost.reward, 0);
+console.log('timeTrialResultTests: 10 assertions passed');

@@ -11,3 +11,4 @@ export function rampChance(level, ramp, bridge, z) {
 export const rampBarricadeZ = (rz, hd) => rz + hd + RAMP.barricadeAfter;
 // z where the reward coins after the landing start / how far the pattern extends past its spawn z.
 export const rampCoinsZ = (rz, hd) => rz + hd + RAMP.coinsAfter;
+

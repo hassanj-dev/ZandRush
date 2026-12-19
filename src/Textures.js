@@ -1,4 +1,4 @@
-﻿// Textures.js - canvas-drawn textures. THREE is a global; renderer is passed in (anisotropy).
+// Textures.js - canvas-drawn textures. THREE is a global; renderer is passed in (anisotropy).
 import { LANES, ROAD_LEN, TEX_LEN } from './config/GameConfig.js';
 
 function makeCanvasTex(renderer, w, h, draw) {
@@ -56,3 +56,4 @@ export function nitroLabelTexture(renderer) {
     }
   });
 }
+

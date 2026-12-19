@@ -30,3 +30,4 @@ export function createNav(meta = {}) {
     get canBack() { return stack.length > 1; }
   };
 }
+

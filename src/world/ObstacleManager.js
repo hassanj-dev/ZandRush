@@ -23,3 +23,4 @@ export function createObstacles({ store, renderer }) {
 
   return { addBarricade, addCones };
 }
+

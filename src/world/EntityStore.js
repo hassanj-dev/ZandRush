@@ -1,4 +1,4 @@
-﻿// EntityStore.js - the one list of live road entities (coins, cars, obstacles, pickups).
+// EntityStore.js - the one list of live road entities (coins, cars, obstacles, pickups).
 export function createEntityStore(scene) {
   const entities = [];
   return {
@@ -11,3 +11,4 @@ export function createEntityStore(scene) {
     clear() { entities.forEach(e => scene.remove(e.mesh)); entities.length = 0; }
   };
 }
+

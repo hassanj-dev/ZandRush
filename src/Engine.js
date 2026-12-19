@@ -1,4 +1,4 @@
-﻿// Engine.js - owns renderer, scene, camera, lights and quality tiers.
+// Engine.js - owns renderer, scene, camera, lights and quality tiers.
 // THREE is a global. Nothing runs at import time: call createEngine() after bootGuard().
 import { $, lin } from './utils.js';
 
@@ -84,3 +84,4 @@ export function createEngine() {
   Object.assign(engine, { renderer, scene, camera, hemi, sun, headlight, onResize, applyQuality });
   return engine;
 }
+

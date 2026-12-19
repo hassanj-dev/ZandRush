@@ -1,4 +1,4 @@
-﻿// ProgressionConfig.js - XP curve and reward rules. Data only, imports nothing.
+// ProgressionConfig.js - XP curve and reward rules. Data only, imports nothing.
 
 export const SAVE_KEY = 'desertDeliverySave';
 export const LEGACY_BEST_KEY = 'desertRacerBest';
@@ -22,3 +22,4 @@ export const REWARD_RULES = {
 
 // Score thresholds are per mission (levels.js); grade is derived from stars + damage.
 export const GRADES = ['D', 'C', 'B', 'A', 'S'];
+

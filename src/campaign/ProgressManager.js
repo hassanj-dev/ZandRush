@@ -1,4 +1,4 @@
-﻿// ProgressManager.js - unlocking, stars, best scores, XP/level. Pure logic over the save data.
+// ProgressManager.js - unlocking, stars, best scores, XP/level. Pure logic over the save data.
 import { xpForLevel, MAX_LEVEL } from '../config/ProgressionConfig.js';
 
 export function createProgress({ saveSys, levels }) {
@@ -58,3 +58,4 @@ export function createProgress({ saveSys, levels }) {
 
   return { isUnlocked, isCompleted, getStars, getBest, totalStars, campaignComplete, nextAvailable, recordCompletion, addXp, xpProgress };
 }
+

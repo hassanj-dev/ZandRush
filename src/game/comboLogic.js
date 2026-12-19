@@ -11,3 +11,4 @@ export function onCoin(streak) {
 
 // A long slide extends the combo by more than 1 (1 per 40 m, max 3).
 export const driftComboGain = run => Math.min(3, 1 + Math.floor(Math.max(0, run) / 40));
+

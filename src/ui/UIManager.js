@@ -85,3 +85,4 @@ export function createUIManager({ doc = document, duration = 220 } = {}) {
   };
   return api;
 }
+

@@ -11,3 +11,4 @@ export const CHALLENGE_POOL = [
   { id: 'close5',      title: 'Edge of Control', desc: 'Pull off 5 close calls in a single run.',                rule: { stat: 'closeCalls', min: 5 },        requiresWin: false, reward: 40 },
   { id: 'drift150',    title: 'Sideways',        desc: 'Drift 150 metres in a single run.',                      rule: { stat: 'driftDistance', min: 150 },  requiresWin: false, reward: 50 }
 ];
+

@@ -48,3 +48,4 @@ export function summaryLines(r) {
   if (r.payout) L.push(`Earned: <b>+${r.payout.coins}</b> coins, +${r.payout.xp} XP`);
   return L;
 }
+

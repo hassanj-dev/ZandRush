@@ -57,7 +57,7 @@ function simulate(seed, speedMul) {
     }
     z += row.gap;
   }
-  // soundness of the traffic lock: the player (constant planned speed) never meets a moving car in a later row's open lane
+  // safety of the traffic lock: the player (constant planned speed) never meets a moving car in a later row's open lane
   for (const c of cars) for (const b of blocks) {
     if (b.z <= c.z0 || b.open !== c.lane) continue;
     const carZ = c.z0 + c.vz * (b.z - c.pz) / c.speed;
@@ -117,3 +117,4 @@ ok('view: both records can show', endlessResultView({ endless: { distance: 1, re
 // ---- HUD objective (needs the one-line hudLogic patch from apply11) ----
 ok('hud objective shows distance for endless', (() => { const o = objectiveInfo({ endless: true, length: 172800, targetCoins: 0 }, { pz: 1234.7, coins: 0 }); return o.label === 'Endless Drive' && o.value === '1234 m' && o.coinsDone === false; })());
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+

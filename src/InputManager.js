@@ -71,3 +71,4 @@ export function createInput({ onStart }) {
 
   return { getDir, getThrottle, getBrake, getHandbrake, getNitro, reset: releaseAll, isTouch };
 }
+

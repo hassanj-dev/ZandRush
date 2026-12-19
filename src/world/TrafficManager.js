@@ -1,4 +1,4 @@
-﻿// TrafficManager.js - moving traffic cars.
+// TrafficManager.js - moving traffic cars.
 import { rnd, pick } from '../utils.js';
 import { templates, TRAFFIC_MODELS } from '../ModelLibrary.js';
 
@@ -10,3 +10,4 @@ export function createTraffic({ store }) {
   }
   return { addTraffic };
 }
+

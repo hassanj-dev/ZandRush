@@ -22,3 +22,4 @@ export function applyDamage(acc, d) {
   const lost = Math.floor(acc + 1e-9);
   return { lost, acc: Math.max(0, acc - lost) };
 }
+

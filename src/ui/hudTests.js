@@ -18,3 +18,4 @@ ok('hearts: clamped', heartStates(9, 3).join() === 'true,true,true' && heartStat
 ok('hearts: extra life above the default max', heartStates(5, 5).length === 5);
 ok('low health only with 1 heart of several', lowHealth(1, 3) && !lowHealth(2, 3) && !lowHealth(1, 1) && !lowHealth(0, 3));
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+

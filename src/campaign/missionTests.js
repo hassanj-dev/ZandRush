@@ -49,3 +49,4 @@ ok('grades', gradeFor(false, 0, 0) === 'D' && gradeFor(true, 1, 3) === 'C' && gr
 ok('shield-blocked hits keep the delivery perfect', buildResults({ level: lvl, won: true, stats: st({ shieldBlocks: 2 }), score: 1 }).perfect === true);
 ok('cargo scales with hearts lost (1 of 3 -> 67%)', buildResults({ level: lvl, won: true, stats: st({ hits: 1, heartsLost: 1 }), score: 1 }).cargo === 67);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+

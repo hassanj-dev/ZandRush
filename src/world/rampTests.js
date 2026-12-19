@@ -30,3 +30,4 @@ ok('speed 26: barricade is cleared (no hit overlap)', !jump(26).hit);
 ok('speed 32: barricade is cleared (no hit overlap)', !jump(32).hit);
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
+

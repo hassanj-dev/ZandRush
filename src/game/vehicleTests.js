@@ -25,3 +25,4 @@ ok('starter needs exactly 3 hits for 3 hearts', hitsToLose3(1) === 3);
 ok('van needs 5 hits for 3 hearts (1/1.5 damage per hit)', hitsToLose3(1.5) === 5);
 ok('absurd durability is clamped, damage stays finite and >= 0', applyDamage(0, 0).lost === 2 && applyDamage(0, 1e9).lost === 0 && applyDamage(0, 1e9).acc > 0);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+

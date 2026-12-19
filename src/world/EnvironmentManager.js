@@ -219,3 +219,4 @@ export function createEnvironment(engine, levelManager) {
     loadLevel, unloadLevel, clearScenery, updateScenery, updateGround });
   return env;
 }
+

@@ -1,4 +1,4 @@
-﻿// saveTests.js - run with: node src/systems/saveTests.js
+// saveTests.js - run with: node src/systems/saveTests.js
 import { createSaveSystem, defaultSave } from './SaveSystem.js';
 import { createProgress } from '../campaign/ProgressManager.js';
 import { createRewards } from '../campaign/RewardManager.js';
@@ -126,3 +126,4 @@ const win = (o = {}) => ({ won: true, runCoins: 10, stars: 1, score: 500, time: 
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
+

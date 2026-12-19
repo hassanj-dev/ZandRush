@@ -44,3 +44,4 @@ export function createAchievements({ saveSys, rewards = null, progress = null, l
 
   return { recordRun, check, add, list, unlockedCount, total: defs.length };
 }
+

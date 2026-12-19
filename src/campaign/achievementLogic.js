@@ -35,3 +35,4 @@ export function viewModel(def, counters, unlocked) {
   return { id: def.id, name: def.name, desc: def.desc, icon: def.icon, reward: def.reward, unit: def.unit || '',
     target: def.target, progress: u ? def.target : Math.floor(p), frac: u ? 1 : p / def.target, unlocked: !!u, unlockedAt: u ? u.unlockedAt || 0 : 0 };
 }
+

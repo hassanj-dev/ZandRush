@@ -1,4 +1,4 @@
-﻿// levels.js - mission data. Adding a mission = adding an object here (no gameplay code changes).
+// levels.js - mission data. Adding a mission = adding an object here (no gameplay code changes).
 //
 // segments:  ordered biome stretches; level length = sum of segment lengths (use multiples of 24).
 // difficulty 0..1 scales spawn density ramps; trafficDensity / obstacleDensity are base multipliers.
@@ -58,3 +58,4 @@ export const LEVELS = [
     stars: [{ type: 'complete' }, { type: 'coins' }, { type: 'maxHits', value: 1 }]
   }
 ];
+

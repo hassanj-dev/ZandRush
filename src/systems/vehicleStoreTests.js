@@ -38,3 +38,4 @@ function setup({ wallet = 0, done = [], stars = 0, level = 1 } = {}) {
   data.cosmetics.paint.sedan = '<script>'; data.cosmetics.wheels.sedan = 42; data.cosmetics.trail.sedan = 'bogus';
   ok('corrupt saved cosmetics read as null (never reach the renderer)', store.paint('sedan') === null && store.wheels('sedan') === null && store.trail('sedan') === null); }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+

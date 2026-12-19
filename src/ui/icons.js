@@ -1,4 +1,4 @@
-// icons.js - Lucide-style (24x24, 2px round stroke) inline SVG sprite. No audio icons on purpose (the game is silent).
+// icons.js - Lucide-style (24x24, 2px round stroke) inline SVG sprite. Playback controls are intentionally omitted (the game is silent).
 // Nothing touches the DOM at import time: call mountIcons() once at boot. Use icon('flame') in markup strings.
 const P = {
   play: '<polygon points="6 3 20 12 6 21 6 3"/>',
@@ -61,3 +61,4 @@ export function icon(name, opts = {}) {
   const a11y = o.label ? ` role="img" aria-label="${String(o.label).replace(/"/g, '&quot;')}"` : ' aria-hidden="true" focusable="false"';
   return `<svg class="ic${o.cls ? ' ' + o.cls : ''}"${style}${a11y}><use href="#i-${name}"/></svg>`;
 }
+

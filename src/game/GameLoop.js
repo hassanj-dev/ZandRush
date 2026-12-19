@@ -1,4 +1,4 @@
-﻿// GameLoop.js - requestAnimationFrame loop + auto quality step-down.
+// GameLoop.js - requestAnimationFrame loop + auto quality step-down.
 import { S } from './GameState.js';
 
 export function createGameLoop({ engine, game, hud }) {
@@ -31,3 +31,4 @@ export function createGameLoop({ engine, game, hud }) {
 
   return { start: frame };
 }
+

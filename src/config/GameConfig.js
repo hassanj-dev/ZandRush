@@ -46,3 +46,4 @@ export const RAIL_X = 6.6;
 export const RAIL_THICK = 0.28;
 export const RAIL_LIMIT = RAIL_X - RAIL_THICK / 2 - PLAYER_HW;
 export const BOAT_BOW = 1;                            // set to -1 if boat models sail backwards
+

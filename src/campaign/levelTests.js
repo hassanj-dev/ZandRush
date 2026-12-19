@@ -1,4 +1,4 @@
-﻿// levelTests.js - run with: node src/campaign/levelTests.js
+// levelTests.js - run with: node src/campaign/levelTests.js
 import { LEVELS } from '../config/levels.js';
 import { createLevelManager, validateLevel, buildLevel } from './LevelManager.js';
 
@@ -42,3 +42,4 @@ ok('adding a level needs no code', lm2.get(6).length === 480 && lm2.get(6).seaZo
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
+

@@ -37,3 +37,4 @@ export function ruleMet(rule, stats) {
   return (rule.min === undefined || v >= rule.min) && (rule.max === undefined || v <= rule.max);
 }
 export const evaluateRun = (def, run) => !!run && !(def.requiresWin && run.won !== true) && ruleMet(def.rule, runStats(run));
+

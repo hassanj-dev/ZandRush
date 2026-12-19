@@ -31,6 +31,8 @@
     <button id="pauseBtn" type="button" aria-label="Pause" hidden>&#x275A;&#x275A;</button>
   </div>
 
+  <div id="floatingLayer" aria-hidden="true"></div>
+  <div id="timeTrialTimer" aria-label="Time Trial elapsed time"><span class="tt-label">TIME TRIAL</span><b id="timeTrialTime">0:00.0</b></div>
   <div id="combo"><span id="comboText"></span><div id="comboBar"><div id="comboFill"></div></div></div>
   <div id="weatherTag"></div>
   <div id="objective"><span id="objLabel"></span><b id="objValue"></b></div>
@@ -65,8 +67,13 @@
          <b>W</b> gas, <b>S</b> brake, <b>Space</b> handbrake drift, <b>Shift</b> nitro.<br>
          Grab coins, nitro and magnets. Pass close to traffic for combos!<br>
          Rain makes the road slippery, and don't scrape the bridge rails.</p>
+      <div id="modeSelector" class="mode-selector" role="group" aria-label="Drive mode">
+        <button id="modeCampaignBtn" class="mode-option is-selected" data-drive-mode="campaign" type="button" aria-pressed="true" disabled>Campaign</button>
+        <button id="endlessBtn" class="mode-option" data-drive-mode="endless" type="button" aria-pressed="false" disabled>Endless Drive</button>
+        <button id="timeTrialBtn" class="mode-option" data-drive-mode="timeTrial" type="button" aria-pressed="false" disabled>Time Trial</button>
+      </div>
       <button id="playBtn" class="btn" disabled>Loading...</button>
-      <div class="menu-extra"><button id="achBtn" class="btn btn--secondary btn--sm" type="button">Achievements</button><button id="dailyBtn" class="btn btn--secondary btn--sm" type="button">Daily challenges</button><button id="endlessBtn" class="btn btn--secondary btn--sm" type="button" disabled>Endless Drive</button></div>
+      <div class="menu-extra"><button id="achBtn" class="btn btn--secondary btn--sm" type="button">Achievements</button><button id="dailyBtn" class="btn btn--secondary btn--sm" type="button">Daily challenges</button></div>
       <p id="best" class="small"></p>
     </div>
   </div>
@@ -104,3 +111,4 @@
   <script type="module" src="src/main.js"></script>
 </body>
 </html>
+

@@ -50,7 +50,11 @@ export function applyQuality(engine, q) {
 export function createApplier({ engine, ui, state, doc }) {
   let lastQ = 'auto';
   return function apply(p) {
-    state.prefs = { steer: p.steer, cam: p.camera, zones: p.zones };
+    let reduce = p.reduceMotion === 'on';
+    if (p.reduceMotion === 'system') {
+      try { reduce = !!(doc && doc.defaultView && doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { reduce = false; }
+    }
+    state.prefs = { steer: p.steer, cam: p.camera, zones: p.zones, reduceMotion: reduce };
     ui.setUiScale(p.uiScale);
     ui.setReduceMotion(p.reduceMotion === 'system' ? null : p.reduceMotion === 'on');
     if (doc && doc.documentElement) doc.documentElement.dataset.touchUi = p.touchButtons ? 'on' : 'off';

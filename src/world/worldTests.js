@@ -41,3 +41,4 @@ ok("'random' stops rain with a 14..22 s dry timer", (() => { const w = nextWeath
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
+

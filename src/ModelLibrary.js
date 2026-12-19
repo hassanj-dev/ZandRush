@@ -1,4 +1,4 @@
-﻿// ModelLibrary.js - model specs, GLB loading and normalisation. THREE is a global.
+// ModelLibrary.js - model specs, GLB loading and normalisation. THREE is a global.
 import { BAND } from './config/GameConfig.js';
 
 // Cars / props: normalised to a length or height (metres) when loaded.
@@ -119,3 +119,4 @@ export function loadModels(onProgress) {
       fail);
   })));
 }
+

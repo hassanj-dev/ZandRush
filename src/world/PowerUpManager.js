@@ -198,3 +198,4 @@ export function createPowerUps({ store, renderer }) {
 
   return { addCoin, addNitro, addMegaNitro, addMagnet, addRepair, addShield, addSlowMo, addExtraLife, spawn, spawnCoinLine };
 }
+

@@ -1,4 +1,4 @@
-﻿// utils.js - small pure helpers. Imports only config. THREE is a global.
+// utils.js - small pure helpers. Imports only config. THREE is a global.
 import { LANES, LANE_WIDTH } from './config/GameConfig.js';
 
 export const $ = id => document.getElementById(id);
@@ -21,3 +21,4 @@ export function showFatal(msg) {
   d.textContent = msg;
   document.body.appendChild(d);
 }
+

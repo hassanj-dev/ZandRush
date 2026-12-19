@@ -44,3 +44,4 @@ export function createVehicleStore({ saveSys, rewards, progress }) {
 
   return { owned, isOwned, selected, buy, select, paint, wheels, trail, setPaint, setWheels, setTrail };
 }
+

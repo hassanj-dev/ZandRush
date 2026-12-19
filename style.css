@@ -37,7 +37,6 @@ h1, h2, h3, .display { font-family: var(--font-display); font-weight: 700; margi
 #game, #game canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 .hidden, [hidden] { display: none !important; }
 :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
-.muted { color: var(--text-2); }
 .row { display: flex; align-items: center; gap: var(--s-3); }
 .col { display: flex; flex-direction: column; gap: var(--s-3); }
 .grow { flex: 1; }
@@ -288,3 +287,37 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
   #powers { bottom: calc(var(--sab) + 12px); }
   #combo { top: calc(var(--sat) + 58px); }
 }
+
+
+/* Phase 11: drive-mode selector; locked during loading until each mode is fully wired. */
+.mode-selector { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 14px auto 10px; width: min(100%, 34rem); }
+.mode-option { min-width: 0; min-height: 42px; padding: 8px 7px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); color: var(--text); font: 600 var(--fs-sm)/1.2 var(--font-body); cursor: pointer; transition: background var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast); }
+.mode-option.is-selected, .mode-option[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--primary); }
+.mode-option:disabled { cursor: wait; opacity: .48; }
+.mode-option:focus-visible { outline: 2px solid var(--warning); outline-offset: 2px; }
+@media (max-width: 420px) { .mode-option { font-size: 11px; padding: 7px 4px; } }
+
+/* Phase 11.4: race clock stays hidden outside Time Trial. */
+#timeTrialTimer { display: none; position: fixed; top: calc(var(--sat) + 12px); left: 50%; transform: translateX(-50%); z-index: var(--z-hud); min-width: 126px; padding: 7px 16px 8px; border: 1px solid rgba(255, 200, 87, .7); border-radius: var(--r-lg); background: rgba(11, 20, 35, .88); box-shadow: var(--shadow-1); text-align: center; color: var(--text); font-variant-numeric: tabular-nums; pointer-events: none; }
+#timeTrialTimer.show { display: flex; flex-direction: column; gap: 1px; }
+#timeTrialTimer .tt-label { color: var(--warning); font: 700 10px/1.2 var(--font-display); letter-spacing: .13em; }
+#timeTrialTime { font: 700 clamp(22px, 5vw, 30px)/1.15 var(--font-display); }
+html[data-drive-mode="timeTrial"] #progress { border-color: var(--warning); }
+
+/* fix12 timer: keep the race clock clear of the progress bar / objective strip */
+#timeTrialTimer { top: calc(var(--sat) + 150px); }
+@media (max-height: 480px) and (orientation: landscape) { #timeTrialTimer { top: calc(var(--sat) + 84px); } }
+
+/* Phase 12: short lived score/pickup text layer and restrained combo pulse. */
+#floatingLayer { position: fixed; inset: 0; z-index: calc(var(--z-hud) + 1); overflow: hidden; pointer-events: none; }
+.float-popup { position: absolute; transform: translate(-50%, 0); white-space: nowrap; font: 700 clamp(13px, 3.6vw, 19px)/1.1 var(--font-display); color: var(--text); text-shadow: 0 2px 4px rgba(0, 0, 0, .8); animation: floatPopup 950ms cubic-bezier(.16,.7,.2,1) both; }
+.float-popup--score { color: var(--text); }
+.float-popup--coin { color: var(--warning); }
+.float-popup--pickup { color: var(--success); }
+.float-popup--danger { color: var(--danger); }
+.float-popup.reduce-motion { animation: none; opacity: .9; }
+@keyframes floatPopup { 0% { opacity: 0; transform: translate(-50%, 12px) scale(.86); } 18% { opacity: 1; transform: translate(-50%, 0) scale(1.06); } 72% { opacity: 1; transform: translate(-50%, -18px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -32px) scale(.96); } }
+#combo.pulse { animation: comboBump 300ms cubic-bezier(.2,.9,.2,1); }
+@keyframes comboBump { 0% { transform: scale(.92); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+#comboFill { transition: width 100ms linear; }
+#flash { background: #f06464; }

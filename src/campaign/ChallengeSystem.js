@@ -40,3 +40,4 @@ export function createChallenges({ saveSys, rewards = null, pool = CHALLENGE_POO
 
   return { today, recordRun };
 }
+
