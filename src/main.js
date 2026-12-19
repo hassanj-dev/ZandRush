@@ -77,7 +77,8 @@ function boot() {
       god() { S.hearts = 99; hud.updateHearts(); },
       warp(z) { store.clear(); env.warpScenery(z); S.pz = z; S.spawnZ = z + FIRST_OBSTACLE_Z; },
       rain(on) { weather.wx.raining = !!on; weather.wx.wTimer = 999; weather.refreshTag(); },
-      info: () => ({ state: S.state, level: S.levelId, pz: Math.round(S.pz), speed: +S.speed.toFixed(1), hearts: S.hearts, coins: S.coins, score: Math.floor(S.score), combo: S.combo, raining: weather.wx.raining, biome: weather.wx.curBiome, boats: sea.boatCount ? sea.boatCount() : undefined })
+      counts: () => ({ sceneChildren: engine.scene.children.length, entities: store.entities.length, boats: sea.boatCount() }),
+      info: () => ({ state: S.state, level: S.levelId, pz: Math.round(S.pz), speed: +S.speed.toFixed(1), hearts: S.hearts, coins: S.coins, score: Math.floor(S.score), combo: S.combo, raining: weather.wx.raining, biome: weather.wx.curBiome, boats: sea.boatCount() })
     };
   }
 }

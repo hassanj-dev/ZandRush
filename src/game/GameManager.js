@@ -129,6 +129,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
       coins: 0, invuln: 0, boost: 0, magnet: 0, slow: 0, spawnZ: FIRST_OBSTACLE_Z,
       score: 0, combo: 0, comboT: 0, closeCalls: 0, shake: 0
     });
+    shakeOff.set(0, 0, 0); camera.position.set(16, 17, -16); lookPos.set(0, 0, 8);   // no fly-back from the previous run
     input.reset();
     weather.reset();
     hud.reset();

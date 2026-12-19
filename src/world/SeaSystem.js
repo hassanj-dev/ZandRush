@@ -148,5 +148,5 @@ export function createSea(engine) {
   }
   const unloadLevel = () => loadLevel(null);
 
-  return { water, waterMat, updateWater, updateBoats, updateFoam, updateSparks, burstSparks, clearSea, loadLevel, unloadLevel };
+  return { water, waterMat, updateWater, updateBoats, updateFoam, updateSparks, burstSparks, clearSea, loadLevel, unloadLevel, boatCount: () => boats.length };
 }

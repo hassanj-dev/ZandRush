@@ -3,6 +3,7 @@
 import { BIOME_LOOKAHEAD } from '../config/GameConfig.js';
 import { rnd } from '../utils.js';
 import { S } from '../game/GameState.js';
+import { nextWeather } from './worldMath.js';
 
 export function createWeather({ engine, env, sea, hud, levelManager }) {
   const { scene, renderer, hemi, sun, headlight } = engine;
@@ -54,9 +55,7 @@ export function createWeather({ engine, env, sea, hud, levelManager }) {
     wx.curBiome = name; refreshTag();
     if (announce) { hud.toast(BIOMES[name].label, 1800); hud.pop(BIOMES[name].hint); }
   }
-  function toggleRain() {
-    wx.raining = !wx.raining;
-    wx.wTimer = wx.raining ? rnd(10, 16) : rnd(14, 22);
+  function announceRain() {
     refreshTag();
     hud.toast(wx.raining ? '\u{1F327}\uFE0F RAIN' : '\u2600\uFE0F CLEAR', 1500);
     hud.pop(wx.raining ? 'Slippery road!' : 'The road is drying up');
@@ -71,7 +70,10 @@ export function createWeather({ engine, env, sea, hud, levelManager }) {
     if (S.state === 'play') {
       const ahead = levelManager.biomeAt(S.pz + BIOME_LOOKAHEAD);
       if (ahead !== wx.curBiome) setBiome(ahead, true);
-      if (mode() === 'random') { wx.wTimer -= dt; if (wx.wTimer <= 0) toggleRain(); }
+      const w = nextWeather(mode(), wx.raining, wx.wTimer, dt, rnd);
+      if (w.raining !== wx.raining && !w.toggled) refreshTag();      // rule forced the state (clear/rain)
+      wx.raining = w.raining; wx.wTimer = w.timer;
+      if (w.toggled) announceRain();
     }
     const T = envTarget(), k = 1 - Math.exp(-1.6 * dt), Q = engine.Q;
     W.sky.lerp(T.sky, k); W.ground.lerp(T.ground, k); W.sunCol.lerp(T.sunCol, k); W.water.lerp(T.water || DEF_WATER, k);
