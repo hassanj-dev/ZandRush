@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Desert Racer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game"></div>
+  <div id="flash"></div>
+
+  <div id="hud">
+    <div id="left">
+      <div id="coins"><span class="ico">🪙</span><span id="coinCount">0</span></div>
+      <div id="score">⭐ <span id="scoreVal">0</span></div>
+    </div>
+    <div id="progress"><div id="progressFill"></div><span class="flag">🏁</span></div>
+    <div id="hearts"></div>
+  </div>
+
+  <div id="combo"><span id="comboText"></span><div id="comboBar"><div id="comboFill"></div></div></div>
+  <div id="weatherTag"></div>
+  <div id="powers"></div>
+  <div id="toast"></div>
+  <div id="pop"></div>
+  <button id="muteBtn" class="roundBtn" aria-label="Sound on/off (M)">🔊</button>
+
+  <div id="touch">
+    <div id="btnL">◀</div>
+    <div id="btnR">▶</div>
+  </div>
+
+  <div id="menu" class="overlay">
+    <div class="card">
+      <h1>Desert Racer</h1>
+      <div id="route"></div>
+      <p>Steer with <b>← →</b> / <b>A D</b>, or hold the left/right side of the screen.<br>
+         Grab coins, 🔥 nitro and 🧲 magnets. Pass close to traffic for combos!<br>
+         Rain makes the road slippery, and don't scrape the bridge rails. <b>M</b> = sound on/off.</p>
+      <button id="playBtn" class="btn" disabled>Loading...</button>
+      <p id="best" class="small"></p>
+    </div>
+  </div>
+
+  <div id="end" class="overlay hidden">
+    <div class="card">
+      <h1 id="endTitle"></h1>
+      <p id="endText"></p>
+      <button id="restartBtn" class="btn">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
