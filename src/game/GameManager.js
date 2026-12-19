@@ -1,15 +1,15 @@
-﻿// GameManager.js - rules of the game: player, collisions, run flow, per-frame update, camera.
-// No DOM access: everything visual goes through the injected `hud`.
+// GameManager.js - rules of the game: player, collisions, run flow, per-frame update, camera.
+// No DOM access: everything visual goes through the injected `hud`. Level data comes from the injected levelManager.
 import {
-  BASE_SPEED, MAX_SPEED, STEER_SPEED, BOOST_ADD, BOOST_TIME, MAGNET_TIME, INVULN_TIME, MAX_HEARTS,
-  COMBO_TIME, NEAR_GAP, FIRST_OBSTACLE_Z, PLAYER_HW, PLAYER_HD, BEST_KEY, LEVEL_LENGTH,
-  SEA_START, SEA_END, RAIL_X, RAIL_THICK, RAIL_LIMIT, MAX_X
+  BASE_SPEED, MAX_SPEED, STEER_SPEED, BOOST_ADD, BOOST_TIME, MAGNET_TIME, INVULN_TIME,
+  COMBO_TIME, NEAR_GAP, FIRST_OBSTACLE_Z, PLAYER_HW, PLAYER_HD, BEST_KEY,
+  RAIL_X, RAIL_THICK, RAIL_LIMIT, MAX_X
 } from '../config/GameConfig.js';
 import { rnd, clamp } from '../utils.js';
 import { templates, PLAYER_PREFERENCE } from '../ModelLibrary.js';
 import { S, mult } from './GameState.js';
 
-export function createGame({ engine, env, sea, weather, store, spawner, particles, input, hud }) {
+export function createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager }) {
   const { scene, camera, sun, headlight } = engine;
   const W = weather.W;
 
@@ -24,7 +24,20 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
   const lookPos = new THREE.Vector3(0, 0, 8);
   const shakeOff = new THREE.Vector3();
 
+  const levelLength = () => (levelManager.active ? levelManager.active.length : 0);
+
   function addCombo(n = 1) { S.combo += n; S.comboT = COMBO_TIME; hud.updateCombo(); }
+
+  // ---------- level loading ----------
+  // Makes `id` the active level (falls back to level 1) and rebuilds every level-specific system.
+  function loadActive(id) {
+    const level = levelManager.load(id) || levelManager.load(1);
+    S.levelId = level.id;
+    env.loadLevel(level);
+    sea.loadLevel(level);
+    hud.buildRoute(weather.BIOMES, level);
+    return level;
+  }
 
   // ---------- collisions ----------
   const overlaps = e => Math.abs(S.px - e.x) < PLAYER_HW + e.hw && Math.abs(S.pz - e.z) < PLAYER_HD + e.hd;
@@ -95,7 +108,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
       else if (e.type === 'nitro') { S.boost = BOOST_TIME; S.score += 100; hud.toast('NITRO!', 1000); hud.pop('Smash through traffic!'); store.remove(i); }
       else if (e.type === 'magnet') { S.magnet = MAGNET_TIME; hud.pop('MAGNET! \u{1F9F2}'); store.remove(i); }
       else if (e.type === 'repair') {
-        if (S.hearts < MAX_HEARTS) { S.hearts++; hud.updateHearts(); hud.pop('+1 HEART \u2764\uFE0F'); }
+        if (S.hearts < S.maxHearts) { S.hearts++; hud.updateHearts(); hud.pop('+1 HEART \u2764\uFE0F'); }
         else { S.score += 50; hud.pop('+50'); }
         store.remove(i);
       }
@@ -105,12 +118,15 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
   }
 
   // ---------- run flow ----------
+  // Clears every run-scoped thing for the ACTIVE level (entities, scenery, boats, foam, sparks, confetti, weather, timers).
   function resetGame() {
+    const level = levelManager.active;
     store.clear(); env.clearScenery(); sea.clearSea(); particles.clearConfetti();
     winT = 0; winWave = 0; railCd = 0; S.perfWarm = 0;
     Object.assign(S, {
       px: 0, pz: 0, vx: 0, speed: BASE_SPEED, time: 0,
-      hearts: MAX_HEARTS, coins: 0, invuln: 0, boost: 0, magnet: 0, slow: 0, spawnZ: FIRST_OBSTACLE_Z,
+      maxHearts: level.maxHealth, hearts: level.maxHealth,
+      coins: 0, invuln: 0, boost: 0, magnet: 0, slow: 0, spawnZ: FIRST_OBSTACLE_Z,
       score: 0, combo: 0, comboT: 0, closeCalls: 0, shake: 0
     });
     input.reset();
@@ -118,9 +134,11 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     hud.reset();
   }
 
-  function start() {
+  // start() replays the current level; start(id) switches to level `id` first.
+  function start(id) {
     if (!S.loaded || S.state === 'play') return;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    loadActive(Number.isInteger(id) ? id : S.levelId);
     resetGame();
     S.state = 'play';
     hud.hideMenu(); hud.hideEnd(); hud.touchShow(true);
@@ -132,7 +150,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     const finalScore = Math.floor(S.score), isBest = finalScore > best;
     if (isBest) { best = finalScore; try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {} }
     hud.updateBest(best);
-    if (won) { winT = 0; winWave = 0; particles.burstConfetti(90, env.finishH); hud.toast('\u{1F3C1} FINISH!', 2200); }
+    if (won) { winT = 0; winWave = 0; particles.burstConfetti(90, env.finishH, levelLength()); hud.toast('\u{1F3C1} FINISH!', 2200); }
     hud.hideCombo(); hud.clearPowers();
     hud.setEnd(won ? 'DELIVERED! \u{1F3C1}' : 'GAME OVER',
       `Score: <b>${finalScore}</b>${isBest ? ' \u2014 new best! \u{1F389}' : ''}<br>Coins: ${S.coins} &nbsp; Close calls: ${S.closeCalls}<br>Best: ${best}`);
@@ -162,12 +180,15 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     hud.setReady();
   }
 
-  function init() { resetGame(); hud.updateBest(best); camera.position.set(16, 17, -16); }
+  function init() {
+    loadActive(S.levelId);
+    resetGame(); hud.updateBest(best); camera.position.set(16, 17, -16);
+  }
 
   // ---------- per-frame update ----------
   function update(dt) {
     S.time += dt;
-    const playing = S.state === 'play';
+    const playing = S.state === 'play', L = levelLength();
     const dir = playing ? input.getDir() : 0;
     weather.update(dt);
 
@@ -175,7 +196,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
       S.invuln = Math.max(0, S.invuln - dt); S.boost = Math.max(0, S.boost - dt);
       S.magnet = Math.max(0, S.magnet - dt); S.slow = Math.max(0, S.slow - dt);
       if (S.combo > 0) { S.comboT -= dt; if (S.comboT <= 0) { S.combo = 0; hud.updateCombo(); } }
-      let target = BASE_SPEED + (MAX_SPEED - BASE_SPEED) * clamp(S.pz / LEVEL_LENGTH, 0, 1);
+      let target = BASE_SPEED + (MAX_SPEED - BASE_SPEED) * clamp(S.pz / L, 0, 1);
       if (S.boost > 0) target += BOOST_ADD;
       if (S.slow > 0) target *= 0.55;
       S.speed += (target - S.speed) * (1 - Math.exp(-4 * dt));
@@ -186,7 +207,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     else { S.speed *= Math.exp(-2.5 * dt); S.vx *= Math.exp(-6 * dt); }
 
     railCd = Math.max(0, railCd - dt);
-    const onBridge = S.pz > SEA_START && S.pz < SEA_END, lim = onBridge ? RAIL_LIMIT : MAX_X;
+    const onBridge = levelManager.onBridge(S.pz), lim = onBridge ? RAIL_LIMIT : MAX_X;
     S.px += S.vx * dt;
     if (Math.abs(S.px) >= lim) {
       const sd = Math.sign(S.px); S.px = sd * lim; S.vx = 0;
@@ -197,7 +218,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     const win = S.state === 'win';
     if (win) {
       winT += dt;
-      if (winWave < 3 && winT > 0.55 * (winWave + 1)) { winWave++; particles.burstConfetti(50, env.finishH); }
+      if (winWave < 3 && winT > 0.55 * (winWave + 1)) { winWave++; particles.burstConfetti(50, env.finishH, L); }
     }
     const hop = win && winT < 1.5 ? Math.abs(Math.sin(winT * 7)) * 0.5 * (1 - winT / 1.5) : 0;
     const spinT = Math.min(winT / 1.2, 1), spin = win ? (1 - Math.pow(1 - spinT, 3)) * Math.PI * 2 : 0;
@@ -208,10 +229,10 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
 
     if (playing) {
       spawner.update();
-      hud.setProgress(clamp(S.pz / LEVEL_LENGTH * 100, 0, 100));
+      hud.setProgress(clamp(S.pz / L * 100, 0, 100));
     }
     updateEntities(dt, playing);
-    if (playing && S.pz >= LEVEL_LENGTH) { hud.setProgress(100); endGame(true); }
+    if (playing && S.pz >= L) { hud.setProgress(100); endGame(true); }
     if (playing) hud.perFrame();
 
     env.updateGround();
@@ -239,5 +260,5 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     hud.setDirButtons(dir);
   }
 
-  return { init, start, update, onModelsReady, resetGame, getBest: () => best };
+  return { init, start, update, onModelsReady, resetGame, loadActive, getBest: () => best };
 }

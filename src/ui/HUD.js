@@ -1,7 +1,7 @@
-﻿// HUD.js - DOM view for the current (old-style) HUD. Reads S, imports no game logic.
+// HUD.js - DOM view for the current (old-style) HUD. Reads S, imports no game logic.
 // Phase 9 replaces this file; GameManager only calls the methods returned below.
 import { $ } from '../utils.js';
-import { MAX_HEARTS, COMBO_TIME, BIOME_SEQ } from '../config/GameConfig.js';
+import { COMBO_TIME } from '../config/GameConfig.js';
 import { S, mult } from '../game/GameState.js';
 
 const BIOME_ICONS = { desert: '\u{1F335}', green: '\u{1F333}', jungle: '\u{1F334}', sea: '\u{1F309}' };
@@ -20,7 +20,7 @@ export function createHUD() {
 
   function updateHearts() {
     let h = '';
-    for (let i = 0; i < MAX_HEARTS; i++) h += `<span class="heart${i < S.hearts ? '' : ' lost'}">\u2764\uFE0F</span>`;
+    for (let i = 0; i < S.maxHearts; i++) h += `<span class="heart${i < S.hearts ? '' : ' lost'}">\u2764\uFE0F</span>`;
     $('hearts').innerHTML = h;
   }
   function updateCoins() { $('coinCount').textContent = S.coins; }
@@ -46,17 +46,20 @@ export function createHUD() {
     if (str !== lastPow) { lastPow = str; $('powers').innerHTML = str; }
   }
 
-  function buildRoute(BIOMES) {
-    const css = c => c.getStyle(), n = BIOME_SEQ.length, el = $('route');
+  // One tile per level segment; the progress bar gradient is proportional to segment length.
+  function buildRoute(BIOMES, level) {
+    const el = $('route'), css = c => c.getStyle();
     el.innerHTML = '';
-    BIOME_SEQ.forEach((b, i) => {
-      const e = BIOMES[b].clear, d = document.createElement('div');
+    if (!level) return;
+    const segs = level.bounds, n = segs.length, total = level.length;
+    segs.forEach((seg, i) => {
+      const e = BIOMES[seg.biome].clear, d = document.createElement('div');
       d.className = 'stop'; d.style.setProperty('--i', i);
-      d.innerHTML = `<div class="pic" style="background:linear-gradient(${css(e.sky)} 0 55%, ${css(e.water || e.ground)} 55% 100%)"><span>${BIOME_ICONS[b]}</span></div><div class="nm">${BIOMES[b].label.replace(/^\S+\s+/, '')}</div>`;
+      d.innerHTML = `<div class="pic" style="background:linear-gradient(${css(e.sky)} 0 55%, ${css(e.water || e.ground)} 55% 100%)"><span>${BIOME_ICONS[seg.biome]}</span></div><div class="nm">${BIOMES[seg.biome].label.replace(/^\S+\s+/, '')}</div>`;
       el.appendChild(d);
       if (i < n - 1) { const a = document.createElement('div'); a.className = 'arrow'; a.textContent = '\u203A'; el.appendChild(a); }
     });
-    const stops = BIOME_SEQ.map((b, i) => { const e = BIOMES[b].clear; return `${css(e.water || e.ground)} ${i / n * 100}% ${(i + 1) / n * 100}%`; });
+    const stops = segs.map(seg => { const e = BIOMES[seg.biome].clear; return `${css(e.water || e.ground)} ${seg.start / total * 100}% ${seg.end / total * 100}%`; });
     $('progress').style.background = `linear-gradient(to right, ${stops.join(',')})`;
   }
 

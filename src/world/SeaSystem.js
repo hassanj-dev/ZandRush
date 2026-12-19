@@ -1,6 +1,6 @@
-﻿// SeaSystem.js - animated water, shore banks, boats, wake foam, rail sparks.
+// SeaSystem.js - animated water, shore banks, boats, wake foam, rail sparks. Sea zones come from the active level.
 // Does NOT import EnvironmentManager (Environment imports waveH from here).
-import { SEA_START, SEA_END, WATER_Y, BOAT_BOW } from '../config/GameConfig.js';
+import { WATER_Y, BOAT_BOW } from '../config/GameConfig.js';
 import { rnd, pick, lin } from '../utils.js';
 import { templates, BOAT_INFO } from '../ModelLibrary.js';
 import { S } from '../game/GameState.js';
@@ -9,6 +9,8 @@ export const waveH = (x, z, t) => 0.22 * Math.sin(x * 0.22 + t * 1.3) + 0.18 * M
 
 export function createSea(engine) {
   const { scene } = engine;
+  let zones = [];                                               // [{start,end}] of the active level (0..n)
+  const inSea = (z, margin = 0) => zones.some(s => z >= s.start - margin && z < s.end + margin);
 
   // ---- water ----
   const WATER_W = 520, WATER_L = 520, WSX = 48, WSZ = 64, WCELL = WATER_L / WSZ;
@@ -22,7 +24,7 @@ export function createSea(engine) {
   for (let i = 0; i < wPos.count; i++) { wBaseX[i] = wPos.getX(i); wBaseZ[i] = wPos.getZ(i); }
 
   function updateWater() {
-    water.visible = S.pz > SEA_START - 280 && S.pz < SEA_END + 280;
+    water.visible = zones.some(s => S.pz > s.start - 280 && S.pz < s.end + 280);
     if (!water.visible) return;
     water.position.z = Math.round(S.pz / WCELL) * WCELL;       // snapped to the grid so the facets do not shimmer
     const oz = water.position.z;
@@ -30,12 +32,17 @@ export function createSea(engine) {
     wPos.needsUpdate = true;
   }
 
-  // ---- shore banks at both ends of the sea zone ----
+  // ---- shore banks: two per sea zone, rebuilt on every level load ----
   const bankMat = new THREE.MeshLambertMaterial({ color: lin('#a9794c') });
-  [SEA_START - 0.5, SEA_END + 0.5].forEach(bz => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(900, 3.6, 1), bankMat);
-    b.position.set(0, -1.85, bz); b.receiveShadow = true; scene.add(b);
-  });
+  const bankG = new THREE.BoxGeometry(900, 3.6, 1);
+  let banks = [];
+  function buildBanks() {
+    banks.forEach(b => scene.remove(b)); banks = [];            // geometry + material are shared, so nothing is disposed
+    zones.forEach(z => [z.start - 0.5, z.end + 0.5].forEach(bz => {
+      const b = new THREE.Mesh(bankG, bankMat);
+      b.position.set(0, -1.85, bz); b.receiveShadow = true; scene.add(b); banks.push(b);
+    }));
+  }
 
   // ---- wake foam ----
   const FOAM_N = 260, foams = [];
@@ -63,9 +70,9 @@ export function createSea(engine) {
     }
   }
 
-  // ---- boats ----
+  // ---- boats (only ever spawned inside a sea zone) ----
   const boats = [];
-  let boatZ = SEA_START;
+  let boatZ = 0;
 
   function spawnBoat(z) {
     const side = Math.random() < 0.4 ? 1 : -1;                  // +X side is near the camera: small boats only
@@ -81,9 +88,9 @@ export function createSea(engine) {
 
   function updateBoats(dt) {
     const pz = S.pz, time = S.time;
-    if (pz > SEA_START - 220 && pz < SEA_END) {
+    if (zones.some(s => pz > s.start - 220 && pz < s.end)) {
       boatZ = Math.max(boatZ, pz - 20);
-      while (boatZ < pz + 180) { if (boatZ >= SEA_START && boatZ < SEA_END) spawnBoat(boatZ); boatZ += rnd(14, 26); }
+      while (boatZ < pz + 180) { if (inSea(boatZ)) spawnBoat(boatZ); boatZ += rnd(14, 26); }
     }
     for (let i = boats.length - 1; i >= 0; i--) {
       const b = boats[i], p = b.g.position;
@@ -99,7 +106,7 @@ export function createSea(engine) {
         emitFoam(p.x - 0.3, sz, -rnd(0.8, 1.6), 0, size);
         emitFoam(p.x + 0.3, sz, rnd(0.8, 1.6), 0, size);
       }
-      if (p.z < pz - 50 || p.z > SEA_END + 30 || p.z < SEA_START - 30) { scene.remove(b.g); boats.splice(i, 1); }
+      if (p.z < pz - 50 || !inSea(p.z, 30)) { scene.remove(b.g); boats.splice(i, 1); }
     }
   }
 
@@ -130,8 +137,16 @@ export function createSea(engine) {
   function clearSea() {
     boats.forEach(b => scene.remove(b.g)); boats.length = 0;
     foams.forEach(f => { f.m.visible = false; }); sparks.forEach(s => { s.m.visible = false; });
-    boatZ = SEA_START;
+    boatZ = 0;
   }
 
-  return { water, waterMat, updateWater, updateBoats, updateFoam, updateSparks, burstSparks, clearSea };
+  // Level hooks: set the zones, rebuild banks, drop everything from the previous level.
+  function loadLevel(level) {
+    zones = level ? level.seaZones.map(z => ({ start: z.start, end: z.end })) : [];
+    clearSea(); buildBanks();
+    water.visible = false;
+  }
+  const unloadLevel = () => loadLevel(null);
+
+  return { water, waterMat, updateWater, updateBoats, updateFoam, updateSparks, burstSparks, clearSea, loadLevel, unloadLevel };
 }

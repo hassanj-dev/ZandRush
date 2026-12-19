@@ -1,54 +1,61 @@
-﻿// EnvironmentManager.js - ground, road, finish line/gate, biome scenery bands.
-import {
-  ROAD_HALF, ROAD_LEN, TEX_LEN, BAND, KEEP_BEHIND, LEVEL_LENGTH, ZONE_LEN, BIOME_SEQ,
-  SEA_START, SEA_END, WATER_Y, RAIL_X, RAIL_THICK
-} from '../config/GameConfig.js';
+// EnvironmentManager.js - ground, road, finish line/gate, biome scenery bands. Driven by the active level.
+import { ROAD_HALF, ROAD_LEN, TEX_LEN, BAND, KEEP_BEHIND, WATER_Y, RAIL_X, RAIL_THICK } from '../config/GameConfig.js';
 import { rnd, pick, lin } from '../utils.js';
 import { templates, MODEL_SPECS, JUNGLE_ANIMALS } from '../ModelLibrary.js';
 import { roadTexture, checkerTex } from '../Textures.js';
 import { waveH } from './SeaSystem.js';
+import { landSpans } from './worldMath.js';
 import { S } from '../game/GameState.js';
 
-export const biomeAt = z => BIOME_SEQ[Math.max(0, Math.floor(z / ZONE_LEN)) % BIOME_SEQ.length];
-
-export function createEnvironment(engine) {
+export function createEnvironment(engine, levelManager) {
   const { scene, renderer } = engine;
   const env = { finishH: 6 };
 
-  // ---- ground + road ----
-  const groundMat = new THREE.MeshLambertMaterial({ color: lin('#e8924d') });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), groundMat);
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
-  scene.add(ground);
+  // ---- ground: one mesh per land span (shared geometry), each clipped to its span, so any number of sea zones works ----
+  const groundGeo = new THREE.PlaneGeometry(900, 900);
+  const groundCol = lin('#e8924d');                            // current ground colour (linear); weather updates it
+  let groundMeshes = [];
+  function buildGround(zones) {
+    groundMeshes.forEach(m => { scene.remove(m); m.material.dispose(); });   // geometry is shared: not disposed
+    groundMeshes = landSpans(zones).map(([a, b]) => {
+      const mat = new THREE.MeshLambertMaterial({ color: groundCol.clone() }), planes = [];
+      if (isFinite(a)) planes.push(new THREE.Plane(new THREE.Vector3(0, 0, 1), -a));   // keep z > a
+      if (isFinite(b)) planes.push(new THREE.Plane(new THREE.Vector3(0, 0, -1), b));  // keep z < b
+      mat.clippingPlanes = planes.length ? planes : null;
+      const m = new THREE.Mesh(groundGeo, mat);
+      m.rotation.x = -Math.PI / 2; m.receiveShadow = true; scene.add(m);
+      return m;
+    });
+  }
+  function setGroundColor(c) { groundCol.copy(c); groundMeshes.forEach(m => m.material.color.copy(c)); }
 
   const roadMat = new THREE.MeshLambertMaterial({ map: roadTexture(renderer) });
   const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_HALF * 2, ROAD_LEN), roadMat);
   road.rotation.x = -Math.PI / 2; road.position.y = 0.03; road.receiveShadow = true;
   scene.add(road);
 
-  // ground is cut away over the sea zone
-  const seaClip = [new THREE.Plane(new THREE.Vector3(0, 0, -1), SEA_START), new THREE.Plane(new THREE.Vector3(0, 0, 1), -SEA_END)];
-  groundMat.clippingPlanes = seaClip; groundMat.clipIntersection = true;
-
-  // ---- finish line ----
-  const finishFallback = new THREE.Group(); scene.add(finishFallback);
+  // ---- finish line: everything lives in finishRoot, which is moved to level.length on load ----
+  const finishRoot = new THREE.Group(); scene.add(finishRoot);
+  const finishFallback = new THREE.Group(); finishRoot.add(finishFallback);
   {
     const strip = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_HALF * 2, 3), new THREE.MeshLambertMaterial({ map: checkerTex(renderer, 8, 1) }));
-    strip.rotation.x = -Math.PI / 2; strip.position.set(0, 0.06, LEVEL_LENGTH); strip.receiveShadow = true;
-    scene.add(strip);
+    strip.rotation.x = -Math.PI / 2; strip.position.set(0, 0.06, 0); strip.receiveShadow = true;
+    finishRoot.add(strip);
     const postMat = new THREE.MeshLambertMaterial({ color: lin('#f5f5f5') });
     [-1, 1].forEach(s => {
       const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6, 0.5), postMat);
-      p.position.set(s * (ROAD_HALF + 0.4), 3, LEVEL_LENGTH); p.castShadow = true; finishFallback.add(p);
+      p.position.set(s * (ROAD_HALF + 0.4), 3, 0); p.castShadow = true; finishFallback.add(p);
     });
     const beam = new THREE.Mesh(new THREE.BoxGeometry(ROAD_HALF * 2 + 1.3, 1.2, 0.5), new THREE.MeshLambertMaterial({ map: checkerTex(renderer, 10, 1) }));
-    beam.position.set(0, 6, LEVEL_LENGTH); beam.castShadow = true; finishFallback.add(beam);
+    beam.position.set(0, 6, 0); beam.castShadow = true; finishFallback.add(beam);
   }
+  let gatePlaced = false;
   function placeFinishGate() {
     const t = templates['wc_gate-finish'];
-    if (!t) return;                                            // keep the plain posts + beam
-    scene.remove(finishFallback);
-    const o = t.obj.clone(); o.position.set(0, 0, LEVEL_LENGTH); scene.add(o);
+    if (!t || gatePlaced) return;                              // keep the plain posts + beam when the model is missing
+    gatePlaced = true;
+    finishRoot.remove(finishFallback);
+    finishRoot.add(t.obj.clone());
     env.finishH = Math.max(3, t.h);
   }
 
@@ -96,7 +103,6 @@ export function createEnvironment(engine) {
     m.rotation.y = Math.random() * 6; return m;
   }
 
-  // GLB prop helpers
   function prop(group, name, x, z, s, ry) {
     const t = templates[name];
     if (!t) return null;
@@ -169,9 +175,9 @@ export function createEnvironment(engine) {
     });
   }
 
-  // ---- bands: created ahead of the player, deleted behind ----
+  // ---- bands: created ahead of the player, deleted behind. Biome comes from the active level. ----
   function makeBand(i) {
-    const group = new THREE.Group(), z0 = i * BAND, animals = [], bobs = [], biome = biomeAt(z0 + BAND / 2);
+    const group = new THREE.Group(), z0 = i * BAND, animals = [], bobs = [], biome = levelManager.biomeAt(z0 + BAND / 2);
     if (biome === 'sea') fillSea(group, z0, bobs);
     else [-1, 1].forEach(side => {
       if (biome === 'green') fillGreen(group, side, z0);
@@ -184,6 +190,7 @@ export function createEnvironment(engine) {
   let bands = [], nextBand = 0;
   function clearScenery() { bands.forEach(b => scene.remove(b.group)); bands = []; nextBand = -Math.ceil(KEEP_BEHIND / BAND) - 1; }
   function updateScenery() {
+    if (!levelManager.active) return;
     while (nextBand * BAND < S.pz + engine.Q.ahead) bands.push(makeBand(nextBand++));
     while (bands.length && bands[0].zEnd < S.pz - KEEP_BEHIND) scene.remove(bands.shift().group);
     for (const b of bands) {
@@ -191,15 +198,24 @@ export function createEnvironment(engine) {
       for (const a of b.bobs) a.o.position.y = WATER_Y + waveH(a.o.position.x, a.o.position.z, S.time) - 0.05;
     }
   }
-  // ground and road follow the player (road snaps to its texture length so it never visibly slides)
   function updateGround() {
-    ground.position.z = S.pz;
-    road.position.z = Math.floor(S.pz / TEX_LEN) * TEX_LEN;
+    groundMeshes.forEach(m => { m.position.z = S.pz; });
+    road.position.z = Math.floor(S.pz / TEX_LEN) * TEX_LEN;    // snaps to the texture length so it never visibly slides
   }
+
+  // Called whenever a level becomes active (and with null on unload): rebuilds everything level-specific.
+  function loadLevel(level) {
+    clearScenery();
+    buildGround(level ? level.seaZones : []);
+    finishRoot.visible = !!level;
+    finishRoot.position.z = level ? level.length : 0;
+  }
+  const unloadLevel = () => loadLevel(null);
 
   function warpScenery(z) { clearScenery(); nextBand = Math.floor((z - KEEP_BEHIND) / BAND); }
 
-  Object.assign(env, { warpScenery, ground, road, groundMat, roadMat, finishFallback, placeFinishGate, clearScenery, updateScenery, updateGround });
+  buildGround([]);
+  Object.assign(env, { warpScenery, road, roadMat, setGroundColor, finishRoot, finishFallback, placeFinishGate,
+    loadLevel, unloadLevel, clearScenery, updateScenery, updateGround });
   return env;
 }
-

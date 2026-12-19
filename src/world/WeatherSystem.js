@@ -1,11 +1,10 @@
-﻿// WeatherSystem.js - biome x (clear|rain) blending, rain particles.
+// WeatherSystem.js - biome x (clear|rain) blending, rain particles. Biome and weather mode come from the active level.
 // Talks to the UI only through the injected `hud` (toast, pop, setWeatherTag).
 import { BIOME_LOOKAHEAD } from '../config/GameConfig.js';
 import { rnd } from '../utils.js';
 import { S } from '../game/GameState.js';
-import { biomeAt } from './EnvironmentManager.js';
 
-export function createWeather({ engine, env, sea, hud }) {
+export function createWeather({ engine, env, sea, hud, levelManager }) {
   const { scene, renderer, hemi, sun, headlight } = engine;
   const C = h => new THREE.Color(h);
 
@@ -33,11 +32,14 @@ export function createWeather({ engine, env, sea, hud }) {
   };
   const DEF_WATER = C('#1b78b0');
   const NUM_KEYS = ['fogNear', 'fogFar', 'hemi', 'sun', 'dark'];
+  const gTmp = new THREE.Color();
 
   // current blended environment (read by game logic: W.rain, W.dark)
   const W = { water: C('#1b78b0'), sky: C('#f2a867'), ground: C('#e8924d'), sunCol: C('#ffffff'), fogNear: 70, fogFar: 150, hemi: 0.65, sun: 0.85, rain: 0, dark: 0 };
   const wx = { curBiome: 'desert', raining: false, wTimer: 12 };
 
+  // 'clear' never rains, 'rain' always rains, 'random' toggles on a timer (as in the original game)
+  const mode = () => (levelManager.active ? levelManager.active.weather : 'clear');
   const envTarget = () => BIOMES[wx.curBiome][wx.raining ? 'rain' : 'clear'];
   function refreshTag() {
     hud.setWeatherTag(BIOMES[wx.curBiome].label + (wx.raining ? '  \u{1F327}\uFE0F RAIN' : ''));
@@ -60,14 +62,16 @@ export function createWeather({ engine, env, sea, hud }) {
     hud.pop(wx.raining ? 'Slippery road!' : 'The road is drying up');
   }
   function reset() {
-    wx.curBiome = 'desert'; wx.raining = false; wx.wTimer = rnd(12, 16);
+    wx.curBiome = levelManager.biomeAt(0);
+    wx.raining = mode() === 'rain';
+    wx.wTimer = rnd(12, 16);
     snap(); refreshTag();
   }
   function update(dt) {
     if (S.state === 'play') {
-      const ahead = biomeAt(S.pz + BIOME_LOOKAHEAD);
+      const ahead = levelManager.biomeAt(S.pz + BIOME_LOOKAHEAD);
       if (ahead !== wx.curBiome) setBiome(ahead, true);
-      wx.wTimer -= dt; if (wx.wTimer <= 0) toggleRain();
+      if (mode() === 'random') { wx.wTimer -= dt; if (wx.wTimer <= 0) toggleRain(); }
     }
     const T = envTarget(), k = 1 - Math.exp(-1.6 * dt), Q = engine.Q;
     W.sky.lerp(T.sky, k); W.ground.lerp(T.ground, k); W.sunCol.lerp(T.sunCol, k); W.water.lerp(T.water || DEF_WATER, k);
@@ -76,7 +80,7 @@ export function createWeather({ engine, env, sea, hud }) {
     renderer.setClearColor(W.sky);
     scene.fog.color.copy(W.sky).convertSRGBToLinear();
     scene.fog.near = W.fogNear * Q.fogMul; scene.fog.far = W.fogFar * Q.fogMul;
-    env.groundMat.color.copy(W.ground).convertSRGBToLinear();
+    env.setGroundColor(gTmp.copy(W.ground).convertSRGBToLinear());
     sea.waterMat.color.copy(W.water).convertSRGBToLinear();
     hemi.intensity = W.hemi; sun.intensity = W.sun; sun.color.copy(W.sunCol);
     env.roadMat.color.setScalar(1 - 0.22 * W.rain - 0.12 * W.dark);

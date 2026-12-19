@@ -1,6 +1,8 @@
-﻿// main.js - entry point. Guards, then builds and wires everything (one owner per resource).
+// main.js - entry point. Guards, then builds and wires everything (one owner per resource).
 import { $, showFatal } from './utils.js';
 import { FIRST_OBSTACLE_Z } from './config/GameConfig.js';
+import { LEVELS } from './config/levels.js';
+import { createLevelManager } from './campaign/LevelManager.js';
 import { createEngine } from './Engine.js';
 import { loadModels } from './ModelLibrary.js';
 import { S } from './game/GameState.js';
@@ -32,32 +34,39 @@ function bootGuard() {
 
 function boot() {
   try { localStorage.removeItem('desertRacerMute'); } catch (e) {}   // legacy sound preference, removed in Phase 2
+  const levelManager = createLevelManager(LEVELS);
+  if (!levelManager.get(1)) { showFatal('Level data is invalid: ' + levelManager.problems.join('; ')); return; }
+
+  // Temporary dev launcher: ?level=N starts level N as soon as the models are loaded.
+  const lv = /[?&]level=(\d+)/.exec(location.search);
+  const devLevel = lv && levelManager.get(+lv[1]) ? +lv[1] : 0;
+  if (devLevel) S.levelId = devLevel;
+
   const engine = createEngine();
   const hud = createHUD();
-  const env = createEnvironment(engine);
+  const env = createEnvironment(engine, levelManager);
   const sea = createSea(engine);
   const store = createEntityStore(engine.scene);
   const powerups = createPowerUps({ store, renderer: engine.renderer });
   const obstacles = createObstacles({ store, renderer: engine.renderer });
   const traffic = createTraffic({ store });
-  const spawner = createSpawner({ obstacles, traffic, powerups });
-  const weather = createWeather({ engine, env, sea, hud });
+  const spawner = createSpawner({ obstacles, traffic, powerups, levelManager });
+  const weather = createWeather({ engine, env, sea, hud, levelManager });
   const particles = createParticles(engine);
 
   let game;                                                   // input needs game.start, game needs input
   const input = createInput({ onStart: () => game.start() });
-  game = createGame({ engine, env, sea, weather, store, spawner, particles, input, hud });
+  game = createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager });
   const loop = createGameLoop({ engine, game, hud });
 
   $('playBtn').addEventListener('click', () => game.start());
   $('restartBtn').addEventListener('click', () => game.start());
 
-  game.init();
+  game.init();                                                // loads S.levelId and builds the route preview
   engine.applyQuality(engine.qLevel);                         // also fires the rain draw-range listener
-  hud.buildRoute(weather.BIOMES);
   loop.start();
 
-  loadModels().then(() => game.onModelsReady()).catch(err => {
+  loadModels().then(() => { game.onModelsReady(); if (devLevel) game.start(devLevel); }).catch(err => {
     console.error(err);
     showFatal(err.message + '. Make sure you run a local server (python -m http.server 8000) and that the models/ folder is intact.');
   });
@@ -68,10 +77,9 @@ function boot() {
       god() { S.hearts = 99; hud.updateHearts(); },
       warp(z) { store.clear(); env.warpScenery(z); S.pz = z; S.spawnZ = z + FIRST_OBSTACLE_Z; },
       rain(on) { weather.wx.raining = !!on; weather.wx.wTimer = 999; weather.refreshTag(); },
-      info: () => ({ state: S.state, pz: Math.round(S.pz), speed: +S.speed.toFixed(1), hearts: S.hearts, coins: S.coins, score: Math.floor(S.score), combo: S.combo, raining: weather.wx.raining, biome: weather.wx.curBiome })
+      info: () => ({ state: S.state, level: S.levelId, pz: Math.round(S.pz), speed: +S.speed.toFixed(1), hearts: S.hearts, coins: S.coins, score: Math.floor(S.score), combo: S.combo, raining: weather.wx.raining, biome: weather.wx.curBiome, boats: sea.boatCount ? sea.boatCount() : undefined })
     };
   }
 }
 
 if (bootGuard()) boot();
-

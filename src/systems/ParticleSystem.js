@@ -1,6 +1,5 @@
-﻿// ParticleSystem.js - pooled confetti. (Foam and rail sparks live in SeaSystem.)
+// ParticleSystem.js - pooled confetti. (Foam and rail sparks live in SeaSystem.)
 // Phase 12 adds dust, smoke and nitro trails here.
-import { LEVEL_LENGTH } from '../config/GameConfig.js';
 import { rnd } from '../utils.js';
 
 export function createParticles(engine) {
@@ -15,10 +14,11 @@ export function createParticles(engine) {
   }
   let confI = 0;
 
-  function burstConfetti(n, finishH) {
+  // finishZ = z of the active level's finish line (metres along the route)
+  function burstConfetti(n, finishH, finishZ) {
     for (let k = 0; k < n; k++) {
       const c = conf[confI]; confI = (confI + 1) % CONF_N;
-      c.m.position.set(rnd(-7, 7), finishH * rnd(0.7, 1.1), LEVEL_LENGTH + rnd(-1, 1));
+      c.m.position.set(rnd(-7, 7), finishH * rnd(0.7, 1.1), finishZ + rnd(-1, 1));
       c.vx = rnd(-5, 5); c.vy = rnd(7, 15); c.vz = rnd(-4, 8); c.sp = rnd(4, 10); c.life = rnd(2.2, 3.4);
       c.m.rotation.set(rnd(0, 6), rnd(0, 6), 0); c.m.visible = true;
     }

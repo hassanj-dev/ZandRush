@@ -1,6 +1,5 @@
-﻿// GameConfig.js - constants only. Imports nothing.
-// NOTE: route constants (ZONE_LEN, BIOME_SEQ, LEVEL_LENGTH, SEA_*) are temporary;
-// Phase 4 replaces them with per-level data.
+// GameConfig.js - constants only. Imports nothing.
+// Route constants (ZONE_LEN, BIOME_SEQ, LEVEL_LENGTH, SEA_*) were removed in Phase 4B: see config/levels.js.
 
 // --- road / lanes ---
 export const LANE_WIDTH = 3.4;
@@ -20,7 +19,7 @@ export const BOOST_ADD = 16;
 export const BOOST_TIME = 4;
 export const MAGNET_TIME = 7;
 export const INVULN_TIME = 1.8;
-export const MAX_HEARTS = 3;
+export const MAX_HEARTS = 3;                          // default; each level sets its own maxHealth
 export const COMBO_TIME = 3;
 export const NEAR_GAP = 0.75;
 
@@ -38,12 +37,7 @@ export const PLAYER_HD = 1.7;
 // --- storage ---
 export const BEST_KEY = 'desertRacerBest';
 
-// --- route (temporary, see note above) ---
-export const ZONE_LEN = 480;
-export const BIOME_SEQ = ['desert', 'green', 'jungle', 'sea', 'desert'];
-export const LEVEL_LENGTH = ZONE_LEN * BIOME_SEQ.length;
-export const SEA_START = ZONE_LEN * BIOME_SEQ.indexOf('sea');
-export const SEA_END = SEA_START + ZONE_LEN;
+// --- biome lookahead (metres before a biome border at which the weather/tag switches) ---
 export const BIOME_LOOKAHEAD = 60;
 
 // --- sea / bridge ---
