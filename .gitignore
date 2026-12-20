@@ -8,3 +8,6 @@ node_modules/
 desert_delivery_*.zip
 
 today.diff
+
+backups/
+today.diff
