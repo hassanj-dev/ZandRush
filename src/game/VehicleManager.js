@@ -53,7 +53,7 @@ export function createVehicleManager({ engine, store, state = {} }) {
     model = t.obj.clone();
     model.userData.isVehicle = true;
     model.traverse(o => { if (o.isMesh && o.material && o.material.clone) o.material = o.material.clone(); });   // own materials
-    applyPaint(model, store.paint(def.id)); applyWheels(model, opt(store.wheels, def.id));
+    if (!t.imported) { applyPaint(model, store.paint(def.id)); applyWheels(model, opt(store.wheels, def.id)); }   // textured Sketchfab cars keep their own paint
     group.add(model);
     applyTrail(opt(store.trail, def.id));
     flames = [-0.45, 0.45].map(sx => {
@@ -90,4 +90,5 @@ export function createVehicleManager({ engine, store, state = {} }) {
   const vm = { group, equip, equipSelected, setPaint, setWheels, setTrail, updateFlames, modelCount, trailColor, tuning: tuningFor(getVehicle(STARTER_ID)), current: null };
   return vm;
 }
+
 

@@ -3,8 +3,8 @@
 // Later sub-phases add handbrake drift, wet grip, vertical axis and per-vehicle stats here.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export const DRIFT = { minSpeed: 12, minLateral: 2.2, steerBoost: 1.35, gripK: 0.5, speedLoss: 7, scorePerMetre: 0.6, nitroPerSec: 14, minRun: 8 };
-export const NITRO = { max: 100, burn: 22, pickupFill: 50, pickupBoost: 6, closeCallFill: 10, start: 25 };
+export const DRIFT = { minSpeed: 12, minLateral: 2.2, steerBoost: 1.35, gripK: 0.5, speedLoss: 7, scorePerMetre: 0.6, nitroPerSec: 5, minRun: 8 };
+export const NITRO = { max: 100, burn: 26, pickupFill: 25, pickupBoost: 4.5, closeCallFill: 4, start: 12 };
 export const AIR = { gravity: 24, launchBoost: 1.5, minVy: 6, maxVy: 12, clearK: 0.9 };
 
 export const PHYS = {
@@ -87,3 +87,4 @@ export function stepVertical(py, vy, grounded, gy, slope, speed, dt) {
   if (py <= gy && vy <= 0) return { py: gy, vy: 0, grounded: true, landed: true, impact: -vy };
   return { py, vy, grounded: false, landed: false, impact: 0 };
 }
+

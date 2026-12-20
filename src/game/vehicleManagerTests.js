@@ -39,7 +39,7 @@ const state = {};
 const vm = createVehicleManager({ engine: { headlight }, store, state });
 const bodyOf = () => vm.group.children.find(c => c.userData.isVehicle);
 
-ok('before equip: no model, tuning is valid', vm.modelCount() === 0 && vm.tuning.phys.topSpeed === 32);
+ok('before equip: no model, tuning is valid', vm.modelCount() === 0 && vm.tuning.phys.topSpeed === 27);
 vm.equip('sedan');
 ok('equip adds exactly one vehicle model + 2 flames', vm.modelCount() === 1 && vm.group.children.length === 3);
 vm.equip('sedan'); vm.equip('sedan');
@@ -47,10 +47,10 @@ ok('re-equipping the same car does not duplicate', vm.modelCount() === 1 && vm.g
 for (let k = 0; k < 36; k++) vm.equip(['sports', 'van', 'suv', 'taxi', 'future', 'sedan'][k % 6]);   // last = sedan
 ok('36 swaps: still exactly one model, 3 children total', vm.modelCount() === 1 && vm.group.children.length === 3);
 ok('swap frees the cloned materials of the old car', disposed > 30);
-ok('current car/tuning/hitbox follow the swap', vm.current.id === 'sedan' && vm.tuning.phys.topSpeed === 32 && Math.abs(vm.current.hw - templates.sedan.hw * 0.88) < 1e-9);
+ok('current car/tuning/hitbox follow the swap', vm.current.id === 'sedan' && vm.tuning.phys.topSpeed === 27 && Math.abs(vm.current.hw - templates.sedan.hw * 0.88) < 1e-9);
 ok('state.hw/hd are updated for the game', state.hw === vm.current.hw && state.hd === vm.current.hd);
 vm.equip('future');
-ok('future car has its own tuning', vm.tuning.phys.topSpeed === 37 && vm.current.id === 'future');
+ok('future car has its own tuning', vm.tuning.phys.topSpeed === 39 && vm.current.id === 'future');
 ok('headlight is repositioned for the new car', Math.abs(headlight.position.z - templates['race-future'].hd * 0.86) < 1e-9 && headlight.target.position.z === 16);
 ok('flames are rebuilt at the new car rear', vm.group.children.filter(c => c.rotation.x !== 0 && c.position.z < -1).length === 2);
 ok('flames follow the new car length', vm.group.children.filter(c => c.rotation.x !== 0).every(c => Math.abs(c.position.z + templates['race-future'].hd + 0.6) < 1e-9));
@@ -87,4 +87,5 @@ ok('cosmetics refused for a non-owned car', (() => { vm.equip('van'); const r = 
 selected = 'taxi'; vm.equipSelected();
 ok('equipSelected follows the store', vm.current.id === 'taxi' && vm.modelCount() === 1);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+
 

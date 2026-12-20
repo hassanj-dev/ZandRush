@@ -13,7 +13,10 @@ export function createGaragePreview({ engine, vehicles, state }) {
       const cx = state.px + 5, cz = state.pz - 6, fx = state.px - cx, fz = state.pz - cz, len = Math.hypot(fx, fz) || 1;
       const shift = portrait ? 0 : 1.9;                       // look past the car so it sits beside the panel
       g.rotation.set(0, spin, 0);
-      cam.position.set(cx, 2.8, cz);
+      const delta = Math.min(0.1, Math.max(0, Number(dt) || 0));
+      const alpha = 1 - Math.exp(-6 * delta);
+      if (cam.position && typeof cam.position.lerp === 'function') cam.position.lerp({ x: cx, y: 2.8, z: cz }, alpha);
+      else cam.position.set(cx, 2.8, cz);
       cam.lookAt(state.px + (-fz / len) * shift, portrait ? -0.3 : 0.8, state.pz + (fx / len) * shift);
     }
   };

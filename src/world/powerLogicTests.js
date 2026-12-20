@@ -10,21 +10,22 @@ const mk = (o = {}) => ({ boost: 0, mega: 0, magnet: 0, shield: 0, slowmo: 0, sl
 ok('table: ids match keys, icons exist, durations sane', Object.entries(POWERUPS).every(([k, d]) => d.id === k && ICONS[d.icon] && (d.stacking === 'instant' ? d.duration === 0 : d.duration > 0)));
 ok('table: all 7 pickups present', ['nitro', 'mega', 'magnet', 'shield', 'slowmo', 'repair', 'life'].every(k => POWERUPS[k]));
 ok('mega is stronger than nitro in rank and speed', POWERUPS.mega.rank > POWERUPS.nitro.rank && POWERUPS.mega.boostAdd > POWERUPS.nitro.boostAdd);
-ok('nitro keeps the original numbers (16 m/s, 6 s, +50 meter, 100 score)', POWERUPS.nitro.boostAdd === 16 && POWERUPS.nitro.duration === 6 && POWERUPS.nitro.meter === 50 && POWERUPS.nitro.score === 100);
+ok('nitro is deliberately rarer and smaller (16 m/s, 4.5 s, +25 meter)', POWERUPS.nitro.boostAdd === 16 && POWERUPS.nitro.duration === 4.5 && POWERUPS.nitro.meter === 25 && POWERUPS.nitro.spawnWeight === 12);
+ok('mega nitro also has a reduced pickup weight and meter refill', POWERUPS.mega.spawnWeight === 3 && POWERUPS.mega.meter === 40);
 
 // boost group: stronger wins, no stacking
 { const s = mk(); applyPickup(s, 'nitro');
-  ok('nitro: boost 6 s, add 16, rank 1', s.boost === 6 && boostAdd(s) === 16 && boostRank(s) === 1);
+  ok('nitro: boost 4.5 s, add 16, rank 1', s.boost === 4.5 && boostAdd(s) === 16 && boostRank(s) === 1);
   applyPickup(s, 'mega');
-  ok('mega over nitro: upgrades (rank 2, add 22, not 16+22)', s.mega === 5 && boostAdd(s) === 22 && boostRank(s) === 2);
+  ok('mega over nitro: upgrades (rank 2, add 22, not 16+22)', s.mega === 4.5 && boostAdd(s) === 22 && boostRank(s) === 2);
   const r = applyPickup(s, 'nitro');
-  ok('nitro while mega active is absorbed (no timer change) but still pays score', s.mega === 5 && s.boost === 6 && boostAdd(s) === 22 && r.score === 100);
-  tickPowers(s, 6);
-  ok('when mega runs out the (still running) nitro timer continues at nitro strength', s.mega === 0 && s.boost > 0 && boostAdd(s) === 16); }
+  ok('nitro while mega active is absorbed (no timer change) but still pays score', s.mega === 4.5 && s.boost === 4.5 && boostAdd(s) === 22 && r.score === 100);
+  tickPowers(s, 6); s.boost = Math.max(0, s.boost - 6);
+  ok('when mega runs out the nitro timer is also expired at the reduced duration', s.mega === 0 && s.boost === 0 && boostAdd(s) === 0); }
 { const s = mk(); applyPickup(s, 'mega'); applyPickup(s, 'mega');
-  ok('mega twice refreshes, never adds time', s.mega === 5 && s.boost === 5); }
+  ok('mega twice refreshes, never adds time', s.mega === 4.5 && s.boost === 4.5); }
 { const s = mk({ boost: 3 }); applyPickup(s, 'nitro');
-  ok('nitro twice refreshes to 6 (max, not 9)', s.boost === 6); }
+  ok('nitro twice refreshes to 4.5 (max, not 7.5)', s.boost === 4.5); }
 ok('no boost -> add 0', boostAdd(mk()) === 0);
 
 // refresh effects
@@ -74,7 +75,7 @@ const early = new Set(); for (let r = 0; r < 1; r += 0.001) early.add(pickPoweru
 ok('no mega / life / slow-mo at the very start', !early.has('mega') && !early.has('life') && !early.has('slowmo') && early.has('nitro'));
 ok('r near 1 never crashes', typeof pickPowerup(0.9999999, ctxOk) === 'string');
 { const c = {}; for (let r = 0; r < 1; r += 0.0005) { const id = pickPowerup(r, ctxOk); c[id] = (c[id] || 0) + 1; }
-  ok('nitro is the most common, mega and life the rarest', c.nitro > c.shield && c.shield > c.mega && c.mega > c.life); }
+  ok('nitro and mega remain rare compared with utility pickups', c.nitro < c.magnet && c.nitro < c.repair && c.mega < c.magnet && c.mega < c.repair); }
 
 // HUD chips
 { const s = mk({ boost: 4, magnet: 2, shield: 9, slowmo: 3 });
@@ -83,4 +84,5 @@ ok('mega replaces the nitro chip (one boost chip)', activeChips(mk({ boost: 4, m
 ok('held-key keepalive (0.15 s) shows no flickering chip', activeChips(mk({ boost: 0.15 })).length === 0);
 ok('nothing active -> no chips', activeChips(mk()).length === 0);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+
 

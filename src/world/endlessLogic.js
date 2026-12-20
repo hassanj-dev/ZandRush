@@ -29,11 +29,11 @@ export const ENDLESS_LEVEL = makeEndlessLevel();
 
 // ---- difficulty ----
 export const endlessRamp = d => { const t = clamp((Number(d) || 0) / ENDLESS.rampDistance, 0, 1); return t * t * (3 - 2 * t); };   // 0..1, smoothstep
-export const endlessCruise = d => BASE_SPEED + (MAX_SPEED - BASE_SPEED) * endlessRamp(d);
+export const endlessCruise = (d, topSpeed = MAX_SPEED) => BASE_SPEED + (Math.max(BASE_SPEED, Number(topSpeed) || MAX_SPEED) - BASE_SPEED) * endlessRamp(d);
 export function endlessDifficulty(d) {
   const ramp = endlessRamp(d);
   return { ramp, maxBlocked: ramp < 0.2 ? 1 : ramp < 0.55 ? 2 : 3,       // lanes blocked per row: never more than LANES - 1
-    weights: { coins: 0.30 - 0.12 * ramp, obstacle: 0.30 + 0.12 * ramp, traffic: 0.14 + 0.16 * ramp, pickup: 0.14 - 0.02 * ramp } };
+    weights: { coins: 0.30 - 0.10 * ramp, obstacle: 0.22 + 0.06 * ramp, traffic: 0.20 + 0.12 * ramp, pickup: 0.18 - 0.02 * ramp } };
 }
 export const endlessBonus = d => Math.min(ENDLESS.rewardCap, Math.floor(Math.max(0, Number(d) || 0) / 100) * ENDLESS.rewardPer100m);
 
@@ -96,6 +96,7 @@ export function createPlanner({ rnd = Math.random, lanes = LANES } = {}) {
     st.open = open; st.lastBlockZ = z;
     return { kind, open, lanes: chosen, gap };
   }
-  return { next, state: () => ({ open: st.open, lastBlockZ: st.lastBlockZ, locks: st.locks.map(l => ({ ...l })) }) };
+  return { next, reset: init, state: () => ({ open: st.open, lastBlockZ: st.lastBlockZ, locks: st.locks.map(l => ({ ...l })) }) };
 }
+
 

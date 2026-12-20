@@ -18,6 +18,11 @@ export function validateLevel(l) {
   if (!(l.targetCoins >= 0)) e.push(id + ': targetCoins');
   if (!(l.maxHealth >= 1)) e.push(id + ': maxHealth');
   if (!['clear', 'random', 'rain'].includes(l.weather)) e.push(id + ': weather must be clear|random|rain');
+  if (l.boss) {
+    const totalLength = Array.isArray(l.segments) ? l.segments.reduce((a, s) => a + (s.length || 0), 0) : 0;
+    if (typeof l.boss.name !== 'string' || !l.boss.name) e.push(id + ': boss needs a name');
+    if (!(l.boss.start > 0 && l.boss.end > l.boss.start && l.boss.end <= totalLength)) e.push(id + ': boss start/end must be inside the route');
+  }
   if (!Array.isArray(l.stars) || l.stars.length !== 3) e.push(id + ': stars needs exactly 3 rules');
   else l.stars.forEach((r, i) => { if (!STAR_TYPES.includes(r.type)) e.push(`${id}: star ${i + 1} unknown type "${r.type}"`); });
   if (l.stars && l.stars[0] && l.stars[0].type !== 'complete') e.push(id + ': star 1 must be "complete"');
@@ -60,4 +65,5 @@ export function createLevelManager(defs) {
     biomeAt, onBridge
   };
 }
+
 

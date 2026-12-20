@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Zandrush – Arcade Delivery Driving</title>
+  <meta name="description" content="Race the cargo through desert, jungle and sea.">
+  <meta name="theme-color" content="#0B1423">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23FF873E'/%3E%3Cpath d='M9 24V8l14 5-14 5' fill='%230B1423'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="loading.css">
+  <link rel="stylesheet" href="screens.css">
+  <link rel="stylesheet" href="controls.css">
+  <link rel="stylesheet" href="achievements.css">
+  <link rel="stylesheet" href="achscreens.css">
+</head>
+<body>
+  <!-- Phase 8.4: every legacy ID below is unchanged, so no JS reference needs updating. New in 8.5: #loading and its children. -->
+  <div id="game"></div>
+  <div id="flash"></div>
+
+  <div id="hud">
+    <div id="left">
+      <div id="coins"><span class="ico">&#x1FA99;</span><span id="coinCount">0</span><span id="coinTarget" class="of"></span></div>
+      <div id="score"><span class="ico">&#x2B50;</span><span id="scoreVal">0</span></div>
+    </div>
+    <div id="progress"><div id="progressFill"></div><span class="flag">&#x1F3C1;</span></div>
+    <div id="hearts"></div>
+    <button id="pauseBtn" type="button" aria-label="Pause" hidden>&#x275A;&#x275A;</button>
+  </div>
+
+  <div id="floatingLayer" aria-hidden="true"></div>
+  <div id="timeTrialTimer" aria-label="Time Trial elapsed time"><span class="tt-label">TIME TRIAL</span><b id="timeTrialTime">0:00.0</b></div>
+  <div id="combo"><span id="comboText"></span><div id="comboBar"><div id="comboFill"></div></div></div>
+  <div id="weatherTag"></div>
+  <div id="objective"><span id="objLabel"></span><b id="objValue"></b></div>
+  <div id="speedo"><span id="speedVal">0</span><span class="u">km/h</span></div>
+  <div id="statusTags"><span id="wetTag">WET ROAD</span><span id="driftTag">DRIFT</span></div>
+  <div id="nitroBar"><span class="lbl">NITRO</span><div class="track"><div id="nitroFill"></div></div></div>
+  <div id="powers"></div>
+  <div id="toast"></div>
+  <div id="pop"></div>
+
+  <div id="touch">
+    <div id="btnL">&#x25C0;</div>
+    <div id="btnR">&#x25B6;</div>
+  </div>
+
+  <div id="actions">
+    <div class="col">
+      <button class="act" data-act="brake" type="button">BRAKE</button>
+      <button class="act" data-act="accel" type="button">GAS</button>
+    </div>
+    <div class="col">
+      <button class="act" data-act="hand" type="button">DRIFT</button>
+      <button class="act" data-act="nitro" type="button">NITRO</button>
+    </div>
+  </div>
+
+  <div id="menu" class="overlay">
+    <div class="card">
+      <h1>ZANDRUSH</h1>
+      <p class="tagline">Deliver across the world</p>
+      <div id="route"></div>
+      <p>Steer with <b>&larr; &rarr;</b> / <b>A D</b>, or hold the left/right side of the screen.<br>
+         <b>W</b> gas, <b>S</b> brake, <b>Space</b> handbrake drift, <b>Shift</b> nitro.<br>
+         Grab coins, nitro and magnets. Pass close to traffic for combos!<br>
+         Rain makes the road slippery, and don't scrape the bridge rails.</p>
+      <div id="modeSelector" class="mode-selector" role="group" aria-label="Drive mode">
+        <button id="modeCampaignBtn" class="mode-option is-selected" data-drive-mode="campaign" type="button" aria-pressed="true" disabled>Campaign</button>
+        <button id="endlessBtn" class="mode-option" data-drive-mode="endless" type="button" aria-pressed="false" disabled>Endless Drive</button>
+        <button id="timeTrialBtn" class="mode-option" data-drive-mode="timeTrial" type="button" aria-pressed="false" disabled>Time Trial</button>
+      </div>
+      <button id="playBtn" class="btn" disabled>Loading...</button>
+      <div class="menu-extra">
+        <button id="garageBtn" class="btn btn--secondary btn--sm" type="button">Garage</button>
+        <button id="settingsBtn" class="btn btn--secondary btn--sm" type="button">Settings</button>
+        <button id="achBtn" class="btn btn--secondary btn--sm" type="button">Achievements</button>
+        <button id="dailyBtn" class="btn btn--secondary btn--sm" type="button">Daily challenges</button>
+      </div>
+      <p id="best" class="small"></p>
+    </div>
+  </div>
+
+  <div id="end" class="overlay hidden">
+    <div class="card">
+      <h1 id="endTitle"></h1>
+      <p id="endText"></p>
+      <button id="restartBtn" class="btn">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <!-- Loading screen: covers the menu until main.js calls loading.finish(). -->
+  <div id="loading" role="status" aria-live="polite">
+    <div class="ld-box">
+      <h2 class="ld-title">Zandrush</h2>
+      <div id="loadBar" class="ld-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loadFill" class="ld-fill"></div></div>
+      <div class="ld-row"><span id="loadLabel">Starting engine...</span><span id="loadPct">0%</span></div>
+      <p id="loadMsg" class="ld-msg" hidden></p>
+      <button id="loadRetry" class="btn" type="button" hidden>Reload</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script>
+    // Module scripts cannot load from file://, so main.js could never show this itself.
+    if (location.protocol === 'file:') {
+      var d = document.createElement('div'); d.id = 'fatal';
+      d.textContent = 'Open this game through a local server (not by double-clicking the file). Run: python -m http.server 8000 in this folder, then visit http://localhost:8000';
+      document.body.appendChild(d);
+      var l = document.getElementById('loading'); if (l) l.hidden = true;
+    }
+  </script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
+
+

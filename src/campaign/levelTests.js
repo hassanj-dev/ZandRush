@@ -1,23 +1,29 @@
 // levelTests.js - run with: node src/campaign/levelTests.js
 import { LEVELS } from '../config/levels.js';
-import { createLevelManager, validateLevel, buildLevel } from './LevelManager.js';
-
+import { createLevelManager, validateLevel } from './LevelManager.js';
+import { createProgress } from './ProgressManager.js';
+import { buildNodes } from '../ui/screenLogic.js';
 let pass = 0, fail = 0;
 const ok = (n, c) => { c ? pass++ : fail++; console.log((c ? 'PASS  ' : 'FAIL  ') + n); };
-
 const lm = createLevelManager(LEVELS);
-ok('all 5 shipped levels valid', lm.problems.length === 0 && lm.all().length === 5);
-if (lm.problems.length) console.log(lm.problems.join('\n'));
-
+ok('all 50 campaign levels valid', lm.problems.length === 0 && lm.all().length === 50);
+ok('level ids are sequential and unique', LEVELS.every((l, i) => l.id === i + 1) && new Set(LEVELS.map(l => l.id)).size === 50);
 const L = Object.fromEntries(lm.all().map(l => [l.id, l]));
-ok('lengths: 960 / 1200 / 1440 / 1680 / 2400', [1, 2, 3, 4, 5].map(i => L[i].length).join() === '960,1200,1440,1680,2400');
-ok('level 1 has no sea', L[1].seaZones.length === 0);
-ok('level 4 sea is 240..1440', L[4].seaZones.length === 1 && L[4].seaZones[0].start === 240 && L[4].seaZones[0].end === 1440);
-ok('level 5 sea matches the old route 1440..1920', L[5].seaZones[0].start === 1440 && L[5].seaZones[0].end === 1920);
-ok('target coins 15/20/25/30/40', [1, 2, 3, 4, 5].map(i => L[i].targetCoins).join() === '15,20,25,30,40');
-
+ok('original level 1-5 route lengths remain compatible', [1, 2, 3, 4, 5].map(i => L[i].length).join() === '960,1200,1440,1680,2400');
+ok('original level 1 has no sea', L[1].seaZones.length === 0);
+ok('original level 4 sea is 240..1440', L[4].seaZones.length === 1 && L[4].seaZones[0].start === 240 && L[4].seaZones[0].end === 1440);
+ok('original level 5 sea matches 1440..1920', L[5].seaZones[0].start === 1440 && L[5].seaZones[0].end === 1920);
+ok('first five coin targets remain compatible', [1, 2, 3, 4, 5].map(i => L[i].targetCoins).join() === '15,20,25,30,40');
+ok('difficulty rises from start to final mission', L[1].difficulty < L[25].difficulty && L[25].difficulty < L[50].difficulty);
+ok('obstacle and traffic density remain capped below legacy clutter', L[50].obstacleDensity < 0.4 && L[50].trafficDensity < 0.65);
+ok('exactly five boss missions: 10, 20, 30, 40, 50', LEVELS.filter(l => l.boss).map(l => l.id).join() === '10,20,30,40,50');
+ok('each boss has a valid named encounter window', LEVELS.filter(l => l.boss).every(l => l.boss.name && l.boss.start > 0 && l.boss.end > l.boss.start && l.boss.end < lm.get(l.id).length));
+{ const saveSys = { data: { missions: {}, level: 1, xp: 0 } }, progress = createProgress({ saveSys, levels: LEVELS });
+  ok('50-level campaign unlocks sequentially without a hard-coded five-mission cap', progress.isUnlocked(1) && !progress.isUnlocked(2) && (LEVELS.slice(0, 49).every((l, i) => { progress.recordCompletion(l.id, { stars: 1, score: 100, time: 60 }); return progress.isUnlocked(l.id + 1); })) && progress.isUnlocked(50) && !progress.campaignComplete()); }
+{ const progress = { getStars: id => id === 10 || id === 20 ? 1 : 0, isUnlocked: id => id <= 3 || id === 10 || id === 20 }; const nodes = buildNodes(LEVELS, progress);
+  ok('campaign screen receives all 50 nodes with the five boss labels', nodes.length === 50 && nodes.filter(n => n.boss).map(n => n.id).join() === '10,20,30,40,50' && nodes.find(n => n.id === 10).bossName === 'Iron Jaw'); }
 lm.load(5);
-ok('biomeAt on level 5', lm.biomeAt(0) === 'desert' && lm.biomeAt(500) === 'green' && lm.biomeAt(1000) === 'jungle' && lm.biomeAt(1500) === 'sea' && lm.biomeAt(2000) === 'desert');
+ok('level 5 biome sequence remains unchanged', lm.biomeAt(0) === 'desert' && lm.biomeAt(500) === 'green' && lm.biomeAt(1000) === 'jungle' && lm.biomeAt(1500) === 'sea' && lm.biomeAt(2000) === 'desert');
 ok('biomeAt past finish keeps last biome', lm.biomeAt(9999) === 'desert');
 ok('onBridge', lm.onBridge(1500) && !lm.onBridge(1000) && !lm.onBridge(1440));
 lm.load(1);
@@ -25,21 +31,17 @@ ok('level switch changes biomes', lm.biomeAt(500) === 'desert' && !lm.onBridge(5
 ok('unknown id returns null and keeps active', lm.load(99) === null && lm.active.id === 1);
 lm.unload();
 ok('unload clears active', lm.active === null && lm.biomeAt(100) === 'desert');
-
-// validator rejects bad data
+ok('boss rewards are paid once (inside rewardCoins) and bosses live in a matching biome', LEVELS.filter(l => l.boss).every(l => l.rewardCoins >= l.boss.rewardCoins) && (() => { lm.load(10); const a = lm.biomeAt(lm.get(10).boss ? LEVELS[9].boss.start : 0); lm.load(20); const b = lm.biomeAt(LEVELS[19].boss.start); lm.load(30); const c = lm.biomeAt(LEVELS[29].boss.start); return a === 'desert' && b === 'jungle' && c === 'sea'; })());
+ok('missions 1-5 keep their original weather', LEVELS.slice(0, 5).map(l => l.weather).join() === 'clear,random,random,random,random');
 ok('rejects bad biome', validateLevel({ ...LEVELS[0], segments: [{ biome: 'moon', length: 480 }] }).length > 0);
 ok('rejects length not multiple of 24', validateLevel({ ...LEVELS[0], segments: [{ biome: 'desert', length: 100 }] }).length > 0);
 ok('rejects wrong star count', validateLevel({ ...LEVELS[0], stars: [{ type: 'complete' }] }).length > 0);
-ok('rejects star 1 not "complete"', validateLevel({ ...LEVELS[0], stars: [{ type: 'coins' }, { type: 'coins' }, { type: 'coins' }] }).length > 0);
+ok('rejects star 1 not complete', validateLevel({ ...LEVELS[0], stars: [{ type: 'coins' }, { type: 'coins' }, { type: 'coins' }] }).length > 0);
 ok('rejects unknown star type', validateLevel({ ...LEVELS[0], stars: [{ type: 'complete' }, { type: 'luck' }, { type: 'coins' }] }).length > 0);
 ok('rejects bad weather', validateLevel({ ...LEVELS[0], weather: 'snow' }).length > 0);
-ok('duplicate ids reported', createLevelManager([LEVELS[0], LEVELS[0]]).problems.includes('duplicate level ids'));
-
-// a new mission needs only data
-const extra = { ...LEVELS[0], id: 6, name: 'Test Run', segments: [{ biome: 'jungle', length: 240 }, { biome: 'sea', length: 240 }] };
+ok('rejects boss window outside route', validateLevel({ ...LEVELS[9], boss: { name: 'Bad Boss', start: 99999, end: 100000 } }).some(x => x.includes('boss start/end')));
+ok('duplicate ids are reported', createLevelManager([LEVELS[0], LEVELS[0]]).problems.includes('duplicate level ids'));
+const extra = { ...LEVELS[0], id: 51, name: 'Test Run', segments: [{ biome: 'jungle', length: 240 }, { biome: 'sea', length: 240 }] };
 const lm2 = createLevelManager([...LEVELS, extra]);
-ok('adding a level needs no code', lm2.get(6).length === 480 && lm2.get(6).seaZones[0].start === 240);
-
-console.log(`\n${pass} passed, ${fail} failed`);
-process.exit(fail ? 1 : 0);
-
+ok('new mission remains data-driven', lm2.get(51).length === 480 && lm2.get(51).seaZones[0].start === 240);
+console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -1,6 +1,6 @@
 // VehicleStore.js - buy / select / cosmetics rules over the save. Pure logic (no THREE, no DOM).
 // Only owned vehicles can be selected or customised; buying checks unlock + wallet and pays through RewardManager.spend.
-import { getVehicle, canBuy, canSelect } from '../config/vehicles.js';
+import { getVehicle, canBuy, canSelect, isUnlocked } from '../config/vehicles.js';
 import { isHex, getWheel, getTrail } from '../config/cosmetics.js';
 
 export function createVehicleStore({ saveSys, rewards, progress }) {
@@ -11,7 +11,8 @@ export function createVehicleStore({ saveSys, rewards, progress }) {
 
   const owned = () => [...V().owned];
   const isOwned = id => V().owned.includes(id);
-  const selected = () => V().selected;
+  const selected = () => (getVehicle(V().selected) && V().owned.includes(V().selected) ? V().selected : 'sedan');
+  const unlocked = id => { const def = getVehicle(id); return !!def && isUnlocked(def, ctx()); };
 
   function buy(id) {
     const def = getVehicle(id), chk = canBuy(def, V().owned, rewards.wallet, ctx());
@@ -42,6 +43,7 @@ export function createVehicleStore({ saveSys, rewards, progress }) {
   const setWheels = (id, wid) => setCosmetic('wheels', id, wid, v => !!getWheel(v));
   const setTrail = (id, tid) => setCosmetic('trail', id, tid, v => !!getTrail(v));
 
-  return { owned, isOwned, selected, buy, select, paint, wheels, trail, setPaint, setWheels, setTrail };
+  return { owned, isOwned, selected, isUnlocked: unlocked, buy, select, paint, wheels, trail, setPaint, setWheels, setTrail };
 }
+
 

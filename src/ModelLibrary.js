@@ -5,7 +5,10 @@ import { BAND } from './config/GameConfig.js';
 export const MODEL_SPECS = {
   'hatchback-sports': { length: 3.5 }, race: { length: 3.5 }, 'race-future': { length: 3.5 },
   delivery: { length: 4.6 }, van: { length: 3.9 }, sedan: { length: 3.3 }, taxi: { length: 3.3 },
-  suv: { length: 3.4 }, cone: { height: 1.1 }
+  suv: { length: 3.4 }, cone: { height: 1.1 },
+  // Sketchfab cars (files live in models/). length = metres, orient = long axis -> Z, flip = rotate 180 deg if the car drives backwards.
+  'sk_sportslite':{ length: 3.6, orient: true, imported: true, body: 0xe67e22 },
+  'sk_bolide':    { length: 3.7, orient: true, imported: true, body: 0xc0392b }
 };
 
 // Scenery models (all optional: if a file is missing the game still runs).
@@ -48,7 +51,7 @@ export const SEA_SPECS = Object.assign({
 
 Object.assign(MODEL_SPECS, SCENERY_SPECS, SEA_SPECS);
 
-export const OPTIONAL_MODELS = new Set(['race', 'race-future', ...Object.keys(SCENERY_SPECS), ...Object.keys(SEA_SPECS)]);
+export const OPTIONAL_MODELS = new Set(['race', 'race-future', 'sk_sportslite', 'sk_bolide', ...Object.keys(SCENERY_SPECS), ...Object.keys(SEA_SPECS)]);
 export const PLAYER_PREFERENCE = ['race', 'race-future', 'hatchback-sports'];
 export const TRAFFIC_MODELS = ['delivery', 'delivery', 'van', 'suv', 'sedan', 'taxi'];
 export const JUNGLE_ANIMALS = ['pet_animal-monkey', 'pet_animal-parrot', 'pet_animal-tiger', 'pet_animal-giraffe'];
@@ -69,7 +72,42 @@ function prepareFit(model, spec) {
   return { obj: holder, hw: f.w / 2, hd: f.l / 2, h: 0 };
 }
 
+// Sketchfab materials often render black here (no environment map, metal, flipped normals, spec/gloss export...).
+// Rebuild every imported material as a plain Lambert one that keeps the texture/colour, is double sided, and never depends on metalness.
+// If the biggest part (the body) has no texture and is near-black, give it spec.body so the car is never a black silhouette.
+function tameImported(model, spec) {
+  let bodyMesh = null, bodyVol = -1;
+  const box = new THREE.Box3(), sz = new THREE.Vector3();
+  model.updateMatrixWorld(true);
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    box.setFromObject(o); box.getSize(sz);
+    const v = sz.x * sz.y * sz.z;
+    if (v > bodyVol) { bodyVol = v; bodyMesh = o; }
+  });
+  const lum = c => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  model.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    const conv = m => {
+      const opts = { side: THREE.DoubleSide, vertexColors: !!m.vertexColors };
+      if (m.map) opts.map = m.map;
+      if (m.emissiveMap) { opts.emissiveMap = m.emissiveMap; opts.emissive = new THREE.Color(0xffffff); }
+      else if (m.emissive && lum(m.emissive) > 0.05) opts.emissive = m.emissive.clone();
+      if (m.transparent || m.alphaTest > 0) { opts.transparent = !!m.transparent; opts.opacity = m.opacity; opts.alphaTest = m.alphaTest || 0; }
+      const out = new THREE.MeshLambertMaterial(opts);
+      out.name = m.name;
+      if (m.color) out.color.copy(m.color);
+      if (!m.map && !m.vertexColors && lum(out.color) < 0.06 && o === bodyMesh && spec.body !== undefined) out.color.setHex(spec.body);
+      if (!m.map && lum(out.color) < 0.02 && out.opacity > 0.9) out.color.setHex(0x1b1b1f);   // glass / tyres: very dark grey, not pure black
+      if (out.emissive) out.emissive.multiplyScalar(0.8);
+      return out;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+  });
+}
+
 export function prepareModel(model, spec) {
+  if (spec.imported) tameImported(model, spec);
   model.updateMatrixWorld(true);
   const fl = model.getObjectByName('wheel-front-left'), fr = model.getObjectByName('wheel-front-right');
   if (fl && fr) {
@@ -83,6 +121,7 @@ export function prepareModel(model, spec) {
     if (spec.spanX ? o.z > o.x * 1.05 : o.x > o.z * 1.05) model.rotation.y += Math.PI / 2;
     model.updateMatrixWorld(true);
   }
+  if (spec.flip) { model.rotation.y += Math.PI; model.updateMatrixWorld(true); }   // imported cars: nose must point +Z
   if (spec.fit) return prepareFit(model, spec);
   const box = new THREE.Box3().setFromObject(model), size = box.getSize(new THREE.Vector3());
   const s = spec.length ? spec.length / size.z : spec.height ? spec.height / size.y : spec.width / size.x;
@@ -94,29 +133,39 @@ export function prepareModel(model, spec) {
   model.traverse(o => { if (o.isMesh) { o.castShadow = !spec.noShadow; o.receiveShadow = true; } });
   const holder = new THREE.Group(); holder.add(model); holder.updateMatrixWorld(true);
   const fin = new THREE.Box3().setFromObject(holder).getSize(new THREE.Vector3());
-  return { obj: holder, hw: fin.x / 2, hd: fin.z / 2, h: fin.y };
+  return { obj: holder, hw: fin.x / 2, hd: fin.z / 2, h: fin.y, imported: !!spec.imported };
 }
 
 // Loads every model in MODEL_SPECS. Optional models never reject.
 // onProgress(done, total) is optional (used by the loading screen later).
+export const loadReport = {};   // name -> 'ok' | error text. Inspect in the console: __modelReport
+if (typeof window !== 'undefined') window.__modelReport = loadReport;
+
 export function loadModels(onProgress) {
   const loader = new THREE.GLTFLoader();
+  try {
+    if (THREE.DRACOLoader) { const d = new THREE.DRACOLoader(); d.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/'); loader.setDRACOLoader(d); }
+    if (typeof MeshoptDecoder !== 'undefined' && loader.setMeshoptDecoder) loader.setMeshoptDecoder(MeshoptDecoder);
+  } catch (e) { console.warn('[models] compressed-GLB decoders unavailable', e); }
   const names = Object.keys(MODEL_SPECS), total = names.length;
   let done = 0;
   const tick = () => { done++; if (onProgress) onProgress(done, total); };
   return Promise.all(names.map(name => new Promise((res, rej) => {
-    const fail = () => {
+    const fail = err => {
+      loadReport[name] = String((err && (err.message || (err.target && err.target.src) || err.type)) || 'load failed');
+      if (/^sk_/.test(name)) console.warn('[models] ' + name + ' failed to load:', err);
       tick();
       if (OPTIONAL_MODELS.has(name)) res();
       else rej(new Error('Could not load models/' + name + '.glb'));
     };
     loader.load('models/' + name + '.glb',
       g => {
-        try { templates[name] = prepareModel(g.scene, MODEL_SPECS[name]); tick(); res(); }
-        catch (e) { console.error(name, e); fail(); }
+        try { templates[name] = prepareModel(g.scene, MODEL_SPECS[name]); loadReport[name] = 'ok'; tick(); res(); }
+        catch (e) { console.error(name, e); fail(e); }
       },
       undefined,
       fail);
   })));
 }
+
 

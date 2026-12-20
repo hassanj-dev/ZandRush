@@ -18,8 +18,8 @@ export const ICONS = {
 };
 
 export const POWERUPS = {
-  nitro:  { id: 'nitro',  name: 'Nitro',      duration: 6,  stacking: 'strongest', group: 'boost', rank: 1, boostAdd: 16, icon: 'flame',  color: '#FF873E', spawnWeight: 30, minProgress: 0,    score: 100, meter: 50,  toast: 'NITRO!',      hint: 'Smash through traffic!' },
-  mega:   { id: 'mega',   name: 'Mega Nitro', duration: 5,  stacking: 'strongest', group: 'boost', rank: 2, boostAdd: 22, icon: 'bolt',   color: '#FFC857', spawnWeight: 8,  minProgress: 0.25, score: 150, meter: 100, toast: 'MEGA NITRO!', hint: 'Unstoppable!' },
+  nitro:  { id: 'nitro',  name: 'Nitro',      duration: 4.5, stacking: 'strongest', group: 'boost', rank: 1, boostAdd: 16, icon: 'flame',  color: '#FF873E', spawnWeight: 12, minProgress: 0,    score: 100, meter: 25, toast: 'NITRO!',      hint: 'Short speed boost' },
+  mega:   { id: 'mega',   name: 'Mega Nitro', duration: 4.5, stacking: 'strongest', group: 'boost', rank: 2, boostAdd: 22, icon: 'bolt',   color: '#FFC857', spawnWeight: 3,  minProgress: 0.25, score: 150, meter: 40, toast: 'MEGA NITRO!', hint: 'Short mega boost' },
   magnet: { id: 'magnet', name: 'Magnet',     duration: 7,  stacking: 'refresh',   icon: 'magnet', color: '#F06464', spawnWeight: 15, minProgress: 0,    score: 0, meter: 0, toast: null, hint: 'MAGNET!' },
   shield: { id: 'shield', name: 'Shield',     duration: 12, stacking: 'refresh',   icon: 'shield', color: '#38D6B3', spawnWeight: 14, minProgress: 0.05, score: 0, meter: 0, toast: 'SHIELD!', hint: 'Blocks one hit' },
   slowmo: { id: 'slowmo', name: 'Slow-Mo',    duration: 5,  stacking: 'refresh',   icon: 'clock',  color: '#7FD0FF', spawnWeight: 10, minProgress: 0.1,  score: 0, meter: 0, toast: 'SLOW-MO!', hint: 'Traffic slows down', factor: 0.5 },
@@ -27,4 +27,5 @@ export const POWERUPS = {
   life:   { id: 'life',   name: 'Extra Life', duration: 0,  stacking: 'instant',   icon: 'heart',  color: '#F06464', spawnWeight: 5,  minProgress: 0.15, score: 0, meter: 0, toast: 'EXTRA LIFE!', hint: '+1 heart' }
 };
 export const MAX_EXTRA_HEARTS = 2;      // Extra Life can raise max hearts at most this far above the level's own maxHealth
+
 

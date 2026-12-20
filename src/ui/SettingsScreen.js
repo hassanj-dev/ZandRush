@@ -5,8 +5,16 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const GROUPS = [
   { title: 'Graphics', rows: [{ t: 'seg', k: 'quality', label: 'Quality', opts: [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] }] },
   { title: 'Driving', rows: [
+    { t: 'seg', k: 'preferredCamera', label: 'Starting camera', opts: [['firstPerson', 'First person'], ['hood', 'Hood'], ['thirdPerson', 'Chase'], ['classic', 'Classic']] },
     { t: 'range', k: 'steer', label: 'Steering sensitivity', min: 0.6, max: 1.4, step: 0.05 },
     { t: 'range', k: 'camera', label: 'Camera responsiveness', min: 0.5, max: 1.5, step: 0.05 }] },
+  { title: 'Audio', rows: [
+    { t: 'range', k: 'masterVolume', label: 'Master volume', min: 0, max: 1, step: 0.05 },
+    { t: 'range', k: 'musicVolume', label: 'Music volume', min: 0, max: 1, step: 0.05 },
+    { t: 'range', k: 'sfxVolume', label: 'Sound effects volume', min: 0, max: 1, step: 0.05 },
+    { t: 'toggle', k: 'musicEnabled', label: 'Background music' },
+    { t: 'toggle', k: 'sfxEnabled', label: 'Sound effects' },
+    { t: 'toggle', k: 'muted', label: 'Mute all audio' }] },
   { title: 'Controls', rows: [
     { t: 'toggle', k: 'touchButtons', label: 'On-screen buttons', hint: 'Steer, gas, brake, drift and nitro buttons on touch screens' },
     { t: 'toggle', k: 'zones', label: 'Steer by touching screen sides', hint: 'Hold the left or right half of the screen to steer' },
@@ -15,7 +23,7 @@ const GROUPS = [
     { t: 'range', k: 'uiScale', label: 'UI scale', min: 0.8, max: 1.25, step: 0.05 },
     { t: 'seg', k: 'reduceMotion', label: 'Reduce motion', opts: [['system', 'System'], ['on', 'On'], ['off', 'Off']] }] }
 ];
-const KEYS = [['A / D, arrows', 'Steer'], ['W / Up', 'Gas'], ['S / Down', 'Brake'], ['Space', 'Handbrake drift'], ['Shift', 'Nitro'], ['Esc', 'Pause']];
+const KEYS = [['A / D, arrows', 'Steer'], ['W / Up', 'Gas'], ['S / Down', 'Brake'], ['Space', 'Handbrake drift'], ['Shift', 'Nitro'], ['C', 'Change camera'], ['Esc', 'Pause']];
 
 const rowHtml = r => {
   const head = `<div class="set__text"><span class="set__label">${r.label}</span>${r.hint ? `<span class="set__hint">${r.hint}</span>` : ''}</div>`;
@@ -76,7 +84,7 @@ export function createSettingsScreen({ ui, settings, confirm, onBack, onResetPro
     if (sw) { const k = sw.dataset.k, on = !settings.get()[k]; settings.set({ [k]: on }); if (k === 'vibration' && on) settings.vibrate(40); return; }
     if (!a) return;
     if (a.dataset.act === 'back') { if (ui.canBack()) ui.back(); else if (onBack) onBack(); }
-    else if (a.dataset.act === 'reset-settings') { if (await confirm.ask({ title: 'Reset settings?', text: 'Quality, controls and display options go back to their defaults. Your progress is kept.', okLabel: 'Reset settings' })) settings.reset(); }
+    else if (a.dataset.act === 'reset-settings') { if (await confirm.ask({ title: 'Reset settings?', text: 'Graphics, camera, controls, display and audio options return to their defaults. Your progress is kept.', okLabel: 'Reset settings' })) settings.reset(); }
     else if (a.dataset.act === 'reset-progress') { if (await confirm.ask({ title: 'Reset all progress?', text: 'This permanently deletes your coins, stars, vehicles and best scores. It cannot be undone.', okLabel: 'Delete progress', danger: true }) && onResetProgress) onResetProgress(); }
   });
   settings.onChange(refresh);
@@ -84,3 +92,4 @@ export function createSettingsScreen({ ui, settings, confirm, onBack, onResetPro
   refresh();
   return { el, refresh, open() { refresh(); ui.show(id); }, openHome() { refresh(); ui.home(id); } };
 }
+

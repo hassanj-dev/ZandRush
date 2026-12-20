@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "baseDirectory": "assets/audio/",
+  "tracks": {
+    "menuAndGarage": { "file": "music/morgan-ambient-calm-ambient-dreamscape-529861.mp3", "loop": true, "purpose": "calm menu and garage ambience", "presentInSuppliedProjectInventory": true, "binaryVerified": false, "licenseStatus": "UNVERIFIED" },
+    "driving": { "file": "music/the_mountain-desert-146132.mp3", "loop": true, "purpose": "desert driving soundtrack", "presentInSuppliedProjectInventory": true, "binaryVerified": false, "licenseStatus": "UNVERIFIED" }
+  },
+  "effects": {
+    "engine": "sfx/engine-loop.wav",
+    "nitro": "sfx/dragon-studio-whoosh-cinematic-sound-effect-376889.mp3",
+    "drift": "sfx/drift-loop.wav",
+    "brake": "sfx/universfield-car-braking-153305.mp3",
+    "collision": "sfx/dragon-studio-car-crash-sound-effect-376874.mp3",
+    "coin": "sfx/lesiakower-coin-collect-retro-8-bit-sound-effect-145251.mp3",
+    "powerUp": "sfx/vadim_makes_sound-retro-arcade-power-up-622944.mp3",
+    "buttonClick": "sfx/universfield-soft-interface-click-126517.mp3",
+    "vehiclePurchaseAndMissionComplete": "sfx/universfield-level-complete-143022.mp3"
+  },
+  "defaults": { "masterVolume": 0.7, "musicVolume": 0.15, "sfxVolume": 0.5, "musicEnabled": true, "sfxEnabled": true, "muted": false },
+  "licenseStatus": "UNVERIFIED: the source snapshot lists asset names but does not contain MP3 bytes, download records, or license receipts. Verify each creator license before public or commercial distribution."
+}

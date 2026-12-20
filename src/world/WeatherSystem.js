@@ -46,7 +46,7 @@ export function createWeather({ engine, env, sea, hud, levelManager }) {
   const mode = () => (levelManager.active ? levelManager.active.weather : 'clear');
   const envTarget = () => BIOMES[wx.curBiome][wx.raining ? 'rain' : 'clear'];
   function refreshTag() {
-    hud.setWeatherTag(BIOMES[wx.curBiome].label + (wx.raining ? '  \u{1F327}\uFE0F RAIN' : ''));
+    hud.setWeatherTag(wx.raining ? 'RAIN  ·  LOW GRIP' : '');
   }
   function snap() {
     const T = envTarget();
@@ -74,8 +74,9 @@ export function createWeather({ engine, env, sea, hud, levelManager }) {
       const ahead = levelManager.biomeAt(S.pz + BIOME_LOOKAHEAD);
       if (ahead !== wx.curBiome) setBiome(ahead, true);
       const w = nextWeather(mode(), wx.raining, wx.wTimer, dt, rnd);
-      if (w.raining !== wx.raining && !w.toggled) refreshTag();      // rule forced the state (clear/rain)
+      const forcedWeatherChange = w.raining !== wx.raining && !w.toggled;
       wx.raining = w.raining; wx.wTimer = w.timer;
+      if (forcedWeatherChange) refreshTag(); // reflect the new forced clear/rain state
       if (w.toggled) announceRain();
     }
     const T = envTarget(), k = 1 - Math.exp(-1.6 * dt), Q = engine.Q;

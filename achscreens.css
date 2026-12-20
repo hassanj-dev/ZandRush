@@ -1,7 +1,7 @@
 /* achscreens.css - Phase 10.5 Achievements + Daily Challenges screens. Loaded after achievements.css. */
 
 /* ---------- Phase 10.5: Achievements + Daily Challenges screens ---------- */
-.ach-screen { gap: var(--s-4); background: linear-gradient(180deg, rgba(11, 20, 35, .92), rgba(11, 20, 35, .98)); }
+.ach-screen { gap: var(--s-4); background: linear-gradient(180deg, rgba(16, 24, 39, .92), rgba(16, 24, 39, .98)); }
 .ach__head { display: flex; align-items: center; gap: var(--s-3); }
 .ach__head .btn { margin-top: 0; }
 .ach__head .screen__title { flex: 1; }

@@ -1,11 +1,12 @@
 // GameManager.js - rules of the game: player, collisions, run flow, per-frame update, camera.
 // No DOM access: everything visual goes through the injected `hud`. Level data comes from the injected levelManager.
 import {
-  BASE_SPEED, MAX_SPEED, STEER_SPEED, BOOST_ADD, MAGNET_TIME, INVULN_TIME,
+  BASE_SPEED, STEER_SPEED, INVULN_TIME,
   COMBO_TIME, NEAR_GAP, FIRST_OBSTACLE_Z, BEST_KEY,
   RAIL_X, RAIL_THICK, MAX_X
 } from '../config/GameConfig.js';
-import { rnd, clamp } from '../utils.js';
+import { rnd, clamp, laneX } from '../utils.js';
+import { stepLaneIndex } from './laneLogic.js';
 import { templates, PLAYER_PREFERENCE } from '../ModelLibrary.js';
 import { S, mult } from './GameState.js';
 import {
@@ -20,15 +21,17 @@ import { buildResults, claimInput, summaryLines } from '../campaign/MissionResul
 import { COIN_STREAK, onCoin, driftComboGain } from './comboLogic.js'; /*6C*/
 import { endlessCruise, endlessRamp, endlessBonus } from '../world/endlessLogic.js'; /*11*/
 import { timeTrialReward } from '../world/timeTrialLogic.js'; /*11.4*/
-import { shakeImpulse, cameraShakeAmount, cameraFovTarget } from '../systems/MotionSettings.js';
+import { shakeImpulse } from '../systems/MotionSettings.js';
 
-export function createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles, rewards, achievements, challenges, endlessStore, timeTrialStore }) {
-  const { scene, camera, sun, headlight } = engine;
+export function createGame({ engine, env, sea, weather, store, spawner, particles, input, hud, levelManager, vehicles, rewards, achievements, challenges, endlessStore, timeTrialStore, cameraController, audio }) {
+  const { scene, sun, headlight } = engine;
   const W = weather.W;
 
   let best = 0;
   try { best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch (e) {}
-  let railCd = 0, winT = 0, winWave = 0, flames = [], skidAcc = 0, effectAcc = 0;
+  let railCd = 0, winT = 0, winWave = 0, flames = [], skidAcc = 0, effectAcc = 0, bossFinishedAnnounced = false;
+  const laneCenters = [0, 1, 2, 3].map(laneX);
+  const LANE_AIM = 5.5, LANE_MAX_VX = 12, LANE_EASE = 18;       // lane-change feel: aim gain, top sideways speed (m/s), smoothing rate
 
   const playerGroup = vehicles.group;                         // the vehicle manager owns the car model, flames and group
   playerGroup.add(headlight, headlight.target);
@@ -37,8 +40,6 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
   const shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x38d6b3, transparent: true, opacity: 0.28, depthWrite: false, fog: false }));
   shieldMesh.visible = false; shieldMesh.position.y = 0.8; playerGroup.add(shieldMesh);
 
-  const lookPos = new THREE.Vector3(0, 0, 8);
-  const shakeOff = new THREE.Vector3();
 
   const levelLength = () => (levelManager.active ? levelManager.active.length : 0);
   const isEndless = () => !!(levelManager.active && levelManager.active.endless);   // Phase 11: no finish line, difficulty from distance
@@ -80,8 +81,10 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     e.vz = (e.vz || 0) + extraVz;
   }
   function hurt(e) {
-    if (absorbHit(S)) { tracker.shield(); knock(e, 0); S.invuln = 1; cameraImpulse(0.3); particles.emitSmoke(S.px, S.py + 0.45, S.pz, 0.8); hud.pop('SHIELD BLOCKED!'); hud.floatPopup('SHIELD', 'pickup', S.px); return; }   // shield: absorbs one hit, then pops
+    if (absorbHit(S)) { if (audio) audio.play('collision', 0.22); tracker.shield(); knock(e, 0); S.invuln = 1; cameraImpulse(0.3); particles.emitSmoke(S.px, S.py + 0.45, S.pz, 0.8); hud.pop('SHIELD BLOCKED!'); hud.floatPopup('SHIELD', 'pickup', S.px); return; }   // shield: absorbs one hit, then pops
+    if (audio) audio.play('collision', 0.72);
     if (S.drifting) endDrift();
+    S.laneTargetX = null;
     const dm = applyDamage(S.dmg || 0, vehicles.tuning.durability); S.dmg = dm.acc; S.hearts = Math.max(0, S.hearts - dm.lost); tracker.hit(dm.lost); S.coinStreak = 0;   // durability scales damage
     S.invuln = INVULN_TIME; S.hitSlow = 0.9; S.speed *= hitSpeedMul(vehicles.tuning.durability);
     S.vx = hitKnock(S.px, e.x, S.speed) * hitKnockMul(vehicles.tuning.durability);                      // shove sideways, away from what we hit
@@ -92,6 +95,8 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     if (S.hearts <= 0) endGame(false);
   }
   function smash(e) {
+    if (audio) audio.play('collision', 0.42);
+    if (e.boss) defeatBoss();
     knock(e, 12); cameraImpulse(0.35); particles.emitDust(e.x, 0.35, e.z, 1.2);
     S.score += 30 * mult(); addCombo(1); hud.pop('SMASH! +' + 30 * mult()); hud.floatPopup('+' + (30 * mult()), 'score', e.x);
   }
@@ -110,6 +115,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
 
   // ---------- power-ups (table: config/powerups.js, rules: world/powerLogic.js) ----------
   function collectPower(e) {
+    if (audio) audio.play('powerup', 0.72);
     const def = POWERUPS[e.type];
     if (!def) return;
     const r = applyPickup(S, e.type, { baseMax: levelManager.active ? levelManager.active.maxHealth : S.maxHearts });
@@ -123,10 +129,21 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
   }
 
   function collectCoin() {
+    if (audio) audio.play('coin', 0.52);
     S.coins++; tracker.coin(); addCombo(1); S.score += 10 * mult(); hud.updateCoins();
     hud.floatPopup('+1 COIN', 'coin', S.px); hud.floatPopup('+' + Math.round(10 * mult()), 'score', S.px);
     const c = onCoin(S.coinStreak); S.coinStreak = c.streak; S.coinStreakT = COIN_STREAK.window;
     if (c.bonus) { S.score += c.bonus; hud.pop('COIN STREAK x' + c.streak + ' +' + c.bonus); }
+  }
+
+  function defeatBoss() {
+    const boss = levelManager.active && levelManager.active.boss;
+    if (!boss || S.bossComplete) return false;
+    S.bossComplete = true;
+    // The boss reward is already part of level.rewardCoins (paid once, on first completion, by RewardManager).
+    // It must NOT be added to S.coins: those count as run coins (paid again on every replay, XP, stars, challenges).
+    hud.pop('BOSS DEFEATED!'); hud.floatPopup('BOSS DOWN', 'pickup', S.px);
+    return true;
   }
 
   function updateEntities(dt, playing) {
@@ -141,6 +158,16 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
         continue;
       }
       if (e.vz) e.z += (e.type === 'car' ? trafficVz(e.vz, S.speed, S.slowK) : e.vz) * dt;   // slow-mo only changes moving traffic
+      if (e.boss && !e.hit) {
+        if (!e.bossShiftAt) e.bossShiftAt = time + 1.4;
+        if (time >= e.bossShiftAt) {
+          const current = e.bossTargetX;
+          let target = current;
+          for (let tries = 0; tries < 5 && target === current; tries++) target = laneX(Math.floor(rnd(0, 4)));
+          e.bossTargetX = target; e.bossShiftAt = time + e.bossShiftSeconds;
+        }
+        e.x += (e.bossTargetX - e.x) * (1 - Math.exp(-2.4 * dt));
+      }
       if (e.type === 'coin') {
         m.rotation.y += 5 * dt;
         if (playing && S.magnet > 0) {
@@ -160,6 +187,7 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
           else { const gap = Math.abs(S.px - e.x) - S.hw - e.hw; if (gap < e.minGap) e.minGap = gap; }
         } else if (e.z < S.pz && !e.scored) {
           e.scored = true;
+          if (e.boss) defeatBoss();
           if (e.minGap > 0 && e.minGap < NEAR_GAP) nearMiss();
         }
       }
@@ -180,16 +208,17 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
   function resetGame() {
     const level = levelManager.active;
     store.clear(); env.clearScenery(); sea.clearSea(); particles.clearConfetti(); particles.clearSkids(); particles.clearEffects(); hud.clearFloaters(); tracker.start();
-    skidAcc = 0; effectAcc = 0; winT = 0; winWave = 0; railCd = 0; S.perfWarm = 0; S.dmg = 0;
+    skidAcc = 0; effectAcc = 0; winT = 0; winWave = 0; railCd = 0; S.perfWarm = 0; S.dmg = 0; bossFinishedAnnounced = false;
+    if (spawner && typeof spawner.reset === 'function') spawner.reset();
     Object.assign(S, {
-      px: 0, pz: 0, vx: 0, steerIn: 0, speed: BASE_SPEED, time: 0,
+      px: laneX(1), pz: 0, vx: 0, steerIn: 0, laneTargetX: null, bossComplete: false, speed: BASE_SPEED, time: 0,
       maxHearts: level.maxHealth, hearts: level.maxHealth,
       coins: 0, invuln: 0, boost: 0, nitro: NITRO.start, magnet: 0, hitSlow: 0, mega: 0, shield: 0, slowmo: 0, slowK: 0, spawnZ: FIRST_OBSTACLE_Z,
       py: 0, vy: 0, grounded: true, slope: 0, airT: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, susp: 0, suspV: 0,
       drifting: false, driftRun: 0, driftTotal: 0,
-      score: 0, combo: 0, comboT: 0, closeCalls: 0, shake: 0, coinStreak: 0, coinStreakT: 0
+      score: 0, combo: 0, comboT: 0, closeCalls: 0, shake: 0, coinStreak: 0, coinStreakT: 0, paused: false
     });
-    shakeOff.set(0, 0, 0); camera.position.set(16, 17, -16); lookPos.set(0, 0, 8);
+    if (cameraController) cameraController.reset();
     input.reset(); hud.cancelSequence();
     weather.reset();
     hud.reset(); hud.setMode(isTimeTrial() ? 'timeTrial' : isEndless() ? 'endless' : 'campaign'); hud.updateTimeTrialTime(0);
@@ -200,6 +229,8 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     loadActive(Number.isInteger(id) ? id : S.levelId);
     resetGame();
+    if (cameraController) cameraController.beginRun();
+    if (audio) audio.setScene('driving');
     S.state = 'ready'; lastResults = null; runToken = rewards && !isTimeTrial() ? rewards.startRun(S.levelId) : 0; // time trial uses its own finish payout
     hud.setMode(isTimeTrial() ? 'timeTrial' : isEndless() ? 'endless' : 'campaign');
     hud.hideMenu(); hud.hideEnd(); hud.touchShow(false);
@@ -213,7 +244,9 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     if (S.state !== 'play') return;                            // a hit and the finish in the same frame must not end the run twice
     if (S.drifting) endDrift();
     tracker.stop();
+    S.paused = false;
     S.state = won ? 'win' : 'over';
+    if (audio) { audio.play(won ? 'missionComplete' : 'failure', won ? 0.8 : 0.55); audio.setScene('menu'); }
     const timeTrial = isTimeTrial();
     const finalScore = Math.floor(S.score), isBest = !isEndless() && !timeTrial && finalScore > best; // each specialist mode has its own record
     if (isBest) { best = finalScore; try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {} }
@@ -274,9 +307,21 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     hud.setReady();
   }
 
+  function pause() {
+    if (S.state !== 'play' || S.paused) return false;
+    S.paused = true; input.reset(); hud.touchShow(false);
+    return true;
+  }
+
+  function resume() {
+    if (!S.paused || S.state !== 'play') return false;
+    S.paused = false; input.reset(); hud.touchShow(true);
+    return true;
+  }
+
   function init() {
     loadActive(S.levelId);
-    resetGame(); hud.updateBest(best); camera.position.set(16, 17, -16);
+    resetGame(); hud.updateBest(best); if (cameraController) cameraController.reset();
   }
 
   // ---------- vertical axis ----------
@@ -297,15 +342,17 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     particles.emitDust(S.px, 0.18, S.pz - S.hd * 0.5, Math.min(1.8, impact / 7));
     if (S.state === 'play' && t >= 0.45) {
       const pts = Math.round(t * 100 * mult());
-      S.score += pts; addCombo(1); S.nitro = addNitro(S.nitro, 10); hud.pop('AIR ' + t.toFixed(1) + 's +' + pts);
+      S.score += pts; addCombo(1); S.nitro = addNitro(S.nitro, 4); hud.pop('AIR ' + t.toFixed(1) + 's +' + pts);
     }
   }
 
   // ---------- per-frame update ----------
   function update(dt) {
+    if (S.paused) return;
     S.time += dt;
     const playing = S.state === 'play', L = levelLength();
     const dir = playing ? input.getDir() : 0;
+    const laneStep = playing && typeof input.consumeLaneStep === 'function' ? input.consumeLaneStep() : 0;
     let throttle = false, brake = false;
     weather.update(dt);
     if (playing) {
@@ -333,12 +380,28 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
       } else if (sliding) {
         S.speed = driftDrag(S.speed, dt);                      // sliding scrubs speed instead of re-accelerating
       } else {
-        const cruise = isEndless() ? endlessCruise(S.pz) : BASE_SPEED + (MAX_SPEED - BASE_SPEED) * clamp(S.pz / L, 0, 1);
+        const carTopSpeed = vehicles.tuning.phys.topSpeed;
+        const cruise = isEndless() ? endlessCruise(S.pz, carTopSpeed) : BASE_SPEED + (carTopSpeed - BASE_SPEED) * clamp(S.pz / L, 0, 1);
         const tgt = targetSpeed({ cruise, throttle, brake, boost: boostAdd(S), slowMul: S.hitSlow > 0 ? 0.55 : 1 }, vehicles.tuning.phys);
         S.speed = stepSpeed(S.speed, tgt, dt, { throttle, brake, forced: S.hitSlow > 0 }, vehicles.tuning.phys);
       }
-      const st = stepSteer(S.steerIn, S.vx, dir, S.speed, dt, { steerSpeed: vehicles.tuning.steerSpeed * ((S.prefs && S.prefs.steer) || 1), rain: W.rain, drift: slide, sens: air ? 0.3 : 1 });   // screen-right = world -X
-      S.steerIn = st.input; S.vx = st.vx;
+      if (slide) S.laneTargetX = null;                           // handbrake = analog drift steering (lane snap would end the slide in ~0.2 s)
+      else if (laneStep) {
+        const next = stepLaneIndex(S.laneTargetX != null ? S.laneTargetX : S.px, laneStep, laneCenters);   // chained taps continue from the lane we are heading to
+        S.laneTargetX = laneCenters[next];
+      }
+      if (S.laneTargetX !== null && S.laneTargetX !== undefined) {
+        const delta = S.laneTargetX - S.px;
+        // smooth lane change: aim at a speed proportional to the distance left, then ease the real sideways speed toward it
+        // (ease-in at the start, ease-out at the end, ~0.45 s per lane, frame-rate independent). No more instant 34 m/s snap.
+        const aim = clamp(delta * LANE_AIM, -LANE_MAX_VX, LANE_MAX_VX);
+        S.vx += (aim - S.vx) * (1 - Math.exp(-LANE_EASE * dt));
+        S.steerIn = 0;
+        if (Math.abs(delta) < 0.06 && Math.abs(S.vx) < 1.2) { S.px = S.laneTargetX; S.vx = 0; S.laneTargetX = null; }
+      } else {
+        const st = stepSteer(S.steerIn, S.vx, slide ? dir : 0, S.speed, dt, { steerSpeed: vehicles.tuning.steerSpeed * ((S.prefs && S.prefs.steer) || 1), rain: W.rain, drift: slide, sens: air ? 0.3 : 1 });
+        S.steerIn = st.input; S.vx = st.vx;
+      }
 
       if (sliding) {
         S.drifting = true; S.driftRun += S.speed * dt;
@@ -385,6 +448,19 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
       if (onBridge && playing && Math.abs(-dir * STEER_SPEED) > 1) railHit(sd);   // leaning into the rail
     }
     S.pz += S.speed * dt;
+
+    const bossLevel = levelManager.active && levelManager.active.boss;
+    if (bossLevel && !S.bossComplete) {
+      const start = bossLevel.start, end = bossLevel.end;
+      if (S.pz >= start - 35 && typeof hud.updateBoss === 'function') {
+        const pct = clamp((S.pz - (start - 35)) / Math.max(1, end - (start - 35)), 0, 1);
+        hud.updateBoss(100 * (1 - pct), bossLevel.name, true, false);
+      }
+      if (S.pz >= end) defeatBoss();
+    } else if (bossLevel && S.bossComplete && !bossFinishedAnnounced) {
+      bossFinishedAnnounced = true;
+      if (typeof hud.updateBoss === 'function') hud.updateBoss(0, bossLevel.name, true, true);
+    } else if (!bossLevel && typeof hud.updateBoss === 'function') hud.updateBoss(0, '', false, false);
 
     // vertical: follow ramps, launch off the top, land
     const g = groundAt();
@@ -439,25 +515,14 @@ export function createGame({ engine, env, sea, weather, store, spawner, particle
     sun.position.set(S.px + 14, 30, S.pz - 8);
     sun.target.position.set(S.px, 0, S.pz + 4);
 
-    // camera: follows the car, rises a little with jumps, widens with speed
-    camera.position.sub(shakeOff); shakeOff.set(0, 0, 0);
-    const k = 1 - Math.exp(-5 * ((S.prefs && S.prefs.cam) || 1) * dt);
-    camera.position.x += (S.px + 16 - camera.position.x) * k;
-    camera.position.y += (17 + S.py * 0.5 - camera.position.y) * k;
-    camera.position.z += (S.pz - 16 - camera.position.z) * k;
-    lookPos.x += (S.px - lookPos.x) * k; lookPos.z += (S.pz + 8 - lookPos.z) * k;
-    lookPos.y += (S.py * 0.6 - lookPos.y) * k;
-    const reducedMotion = !!(S.prefs && S.prefs.reduceMotion);
-    const sh = cameraShakeAmount(S.shake, S.boost > 0, reducedMotion);
-    if (sh > 0.01) { shakeOff.set((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh); camera.position.add(shakeOff); }
-    S.shake *= Math.exp(-6 * dt);
-    camera.lookAt(lookPos);
-    const fov = cameraFovTarget({ baseFov: engine.baseFov, boosted: S.boost > 0, won: win, speed: S.speed, baseSpeed: BASE_SPEED, reduceMotion: reducedMotion });
-    if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-6 * dt)); camera.updateProjectionMatrix(); }
+    // Gameplay camera ownership is centralized. GaragePreview suspends this controller while its screen is open.
+    if (cameraController) cameraController.update(dt);
 
     hud.setDirButtons(dir);
   }
 
-  return { init, start, update, onModelsReady, resetGame, loadActive, getBest: () => best, getResults: () => lastResults,
+  return { init, start, update, onModelsReady, resetGame, loadActive, pause, resume, getBest: () => best, getResults: () => lastResults,
     givePower: id => { if (!POWERUPS[id]) return null; collectPower({ type: id }); return { boost: +S.boost.toFixed(1), mega: +S.mega.toFixed(1), shield: +S.shield.toFixed(1), slowmo: +S.slowmo.toFixed(1), magnet: +S.magnet.toFixed(1), hearts: S.hearts, maxHearts: S.maxHearts }; } };
 }
+
+

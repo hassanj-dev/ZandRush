@@ -1,7 +1,7 @@
 // SettingsStore.js - persisted player settings (Phase 9.8). Pure: storage / navigator are injected, so it is tested in Node.
 import { resolveReduceMotion, safeVibrationDuration } from './MotionSettings.js';
 export const SETTINGS_KEY = 'desertDeliverySettings';
-export const DEFAULTS = Object.freeze({ quality: 'auto', camera: 1, steer: 1, zones: true, touchButtons: true, vibration: false, uiScale: 1, reduceMotion: 'system' });
+export const DEFAULTS = Object.freeze({ quality: 'auto', camera: 1, steer: 1, zones: true, touchButtons: true, vibration: false, uiScale: 1, reduceMotion: 'system', preferredCamera: 'thirdPerson', masterVolume: 0.7, musicVolume: 0.15, sfxVolume: 0.5, musicEnabled: true, sfxEnabled: true, muted: false });
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = (v, lo, hi, d) => { if (v === null || v === undefined || v === '') return d; const n = Number(v); return Number.isFinite(n) ? clamp(n, lo, hi) : d; };
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
@@ -13,7 +13,14 @@ export function sanitize(raw) {
     camera: num(r.camera, 0.5, 1.5, d.camera), steer: num(r.steer, 0.6, 1.4, d.steer),
     zones: bool(r.zones, d.zones), touchButtons: bool(r.touchButtons, d.touchButtons), vibration: bool(r.vibration, d.vibration),
     uiScale: num(r.uiScale, 0.8, 1.25, d.uiScale),
-    reduceMotion: ['system', 'on', 'off'].includes(r.reduceMotion) ? r.reduceMotion : d.reduceMotion
+    reduceMotion: ['system', 'on', 'off'].includes(r.reduceMotion) ? r.reduceMotion : d.reduceMotion,
+    preferredCamera: ['firstPerson', 'hood', 'thirdPerson', 'classic'].includes(r.preferredCamera) ? r.preferredCamera : d.preferredCamera,
+    masterVolume: num(r.masterVolume, 0, 1, d.masterVolume),
+    musicVolume: num(r.musicVolume, 0, 1, d.musicVolume),
+    sfxVolume: num(r.sfxVolume, 0, 1, d.sfxVolume),
+    musicEnabled: bool(r.musicEnabled, d.musicEnabled),
+    sfxEnabled: bool(r.sfxEnabled, d.sfxEnabled),
+    muted: bool(r.muted, d.muted)
   };
 }
 
@@ -73,7 +80,7 @@ export function createApplier({ engine, ui, state, doc }) {
     let systemReduced = false;
     try { systemReduced = !!(motionQuery ? motionQuery.matches : doc && doc.defaultView && doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
     const reduce = resolveReduceMotion(p.reduceMotion, systemReduced);
-    state.prefs = { ...(state.prefs || {}), steer: p.steer, cam: p.camera, zones: p.zones, reduceMotion: reduce };
+    state.prefs = { ...(state.prefs || {}), steer: p.steer, cam: p.camera, zones: p.zones, reduceMotion: reduce, cameraMode: p.preferredCamera };
     if (reduce) state.shake = 0;
     ui.setUiScale(p.uiScale);
     ui.setReduceMotion(p.reduceMotion === 'system' ? null : p.reduceMotion === 'on');
@@ -97,3 +104,4 @@ export function resetProgress(storage, opts) {
   keys.forEach(k => { try { storage.removeItem(k); } catch (e) {} });
   return keys;
 }
+

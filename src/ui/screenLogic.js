@@ -40,7 +40,7 @@ export const nodeState = (unlocked, completed) => (!unlocked ? 'locked' : comple
 
 export function difficultyOf(level, index, count) {
   const rank = count > 1 ? Math.round(1 + (4 * index) / (count - 1)) : 1;
-  const own = level && typeof level.difficulty === 'string' ? cap(level.difficulty) : '';
+  const own = level && (typeof level.difficultyLabel === 'string' ? level.difficultyLabel : typeof level.difficulty === 'string' ? cap(level.difficulty) : '');
   return { rank, label: own || DIFFICULTY[rank - 1] };
 }
 
@@ -111,6 +111,7 @@ export function buildNodes(levels, progress, built) {
       id: raw.id, index: i, number: i + 1, name: l.name || l.title || 'Mission ' + (i + 1),
       state: nodeState(unlocked[i], completed[i]), stars: stars[i], flags, current: false,
       difficulty: difficultyOf(raw, i, lv.length), reward: l.rewardCoins || 0, length,
+      boss: !!raw.boss, bossName: raw.boss && raw.boss.name ? raw.boss.name : '',
       weather: WEATHER_NAMES[l.weather] || cap(l.weather || ''), maxHealth: l.maxHealth, targetCoins: l.targetCoins || 0, biomes,
       goals: ['Deliver the cargo (' + length + ' m)'].concat(l.targetCoins > 0 ? ['Collect ' + l.targetCoins + ' coins'] : []),
       starGoals: labels.map((label, k) => ({ label, on: !!flags[k] })),
@@ -172,3 +173,4 @@ export function createScreenData({ levelManager, progress, levels, state }) {
   }
   return { nodes, resultView };
 }
+

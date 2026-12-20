@@ -6,3 +6,5 @@ node_modules/
 node_modules/
 *.patch
 desert_delivery_*.zip
+
+today.diff

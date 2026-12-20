@@ -12,6 +12,9 @@ const made = () => {
   return { entity: { x: 2, z: 12, mesh, geometry: resource, material: resource }, mesh, get disposed() { return disposed; } };
 };
 
+{ let freed = 0; const s2 = createEntityStore({ add() {}, remove() {} });
+  s2.add({ x: 0, z: 0, mesh: { position: { x: 0, z: 0 } }, dispose() { freed++; } }); s2.add({ x: 0, z: 0, mesh: { position: { x: 0, z: 0 } }, dispose() { freed++; } });
+  s2.remove(0); assert.equal(freed, 1, 'remove() runs the entity dispose hook'); s2.clear(); assert.equal(freed, 2, 'clear() runs it too'); }
 const a = made(), b = made();
 store.add(a.entity); store.add(b.entity);
 assert.equal(store.entities.length, 2);
@@ -29,3 +32,4 @@ assert.equal(store.entities.length, 0, 'clear empties the entity registry');
 assert.equal(attached.size, 0, 'clear detaches every live mesh');
 assert.equal(b.disposed, 0, 'entity cleanup leaves shared resources to their owner');
 console.log('entityStoreTests: 10 assertions passed');
+

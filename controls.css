@@ -5,7 +5,7 @@
 .cmp__path { touch-action: pan-x; }
 
 /* ---------- garage ---------- */
-.garage { background: linear-gradient(90deg, rgba(11, 20, 35, 0) 30%, rgba(11, 20, 35, .88) 62%); gap: var(--s-4); }
+.garage { background: linear-gradient(90deg, rgba(16, 24, 39, 0) 30%, rgba(16, 24, 39, .88) 62%); gap: var(--s-4); }
 .gar__head, .set__head { display: flex; align-items: center; gap: var(--s-3); }
 .gar__head .btn, .set__head .btn { margin-top: 0; }
 .gar__head .screen__title, .set__head .screen__title { flex: 1; }
@@ -29,7 +29,7 @@
 .gar__opts button:disabled { opacity: .45; cursor: not-allowed; }
 .gar__msg { min-height: 1.25rem; margin: 0; font-size: var(--fs-sm); color: var(--warning); text-align: center; }
 @media (max-width: 720px) and (orientation: portrait) {
-  .garage { background: linear-gradient(180deg, rgba(11, 20, 35, 0) 35%, rgba(11, 20, 35, .92) 55%); }
+  .garage { background: linear-gradient(180deg, rgba(16, 24, 39, 0) 35%, rgba(16, 24, 39, .92) 55%); }
   .gar__body { grid-template-columns: 1fr; align-items: end; }
   .gar__stage { display: none; }
 }
@@ -62,19 +62,19 @@
 /* ---------- mobile controls (9.9): steer pair bottom-left, 2x2 action pad bottom-right ---------- */
 html[data-touch-ui="off"] #touch, html[data-touch-ui="off"] #actions { display: none !important; }
 #touch.enabled.show { left: calc(var(--sal) + 14px); right: auto; bottom: calc(var(--sab) + 18px); padding: 0; gap: 12px; justify-content: flex-start; }
-#touch div { width: 76px; height: 76px; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+#touch .steer-control { width: 76px; height: 76px; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 #actions.enabled.show { left: auto; right: calc(var(--sar) + 14px); bottom: calc(var(--sab) + 18px); padding: 0; display: grid; grid-template-columns: auto auto; gap: 10px; align-items: end; }
 #actions .col { display: contents; }
 #actions .act { width: 78px; height: 62px; user-select: none; -webkit-user-select: none; }
 #actions .act[data-act="nitro"] { order: 1; } #actions .act[data-act="hand"] { order: 2; }
-#actions .act[data-act="brake"] { order: 3; } #actions .act[data-act="accel"] { order: 4; background: rgba(56, 214, 179, .28); }
+#actions .act[data-act="brake"] { order: 3; } #actions .act[data-act="accel"] { order: 4; background: rgba(32, 184, 165, .28); }
 @media (pointer: coarse) {
   #nitroBar { bottom: calc(var(--sab) + 114px); }
   #speedo { bottom: calc(var(--sab) + 166px); }
   #powers { bottom: calc(var(--sab) + 118px); }
 }
 @media (max-height: 420px) and (orientation: landscape) {
-  #touch div { width: 64px; height: 64px; }
+  #touch .steer-control { width: 64px; height: 64px; }
   #actions .act { width: 68px; height: 50px; }
   #nitroBar { bottom: calc(var(--sab) + 96px); } #speedo { bottom: calc(var(--sab) + 130px); }
 }

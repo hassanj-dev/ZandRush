@@ -68,10 +68,10 @@ ok('nitro: not held -> meter unchanged, boost decays', (() => { const r = stepNi
 ok('nitro: holding burns the meter at the burn rate', near(stepNitro(100, 0, true, 1).meter, 100 - NITRO.burn));
 ok('nitro: holding keeps boost on', stepNitro(100, 0, true, 0.016).boost > 0);
 ok('nitro: empty meter cannot boost', stepNitro(0, 0, true, 0.1).boost === 0);
-ok('nitro: meter never negative, ends after a few seconds', (() => { let m = 100, b = 0, t = 0; while (m > 0 && t < 20) { const r = stepNitro(m, b, true, 0.033); m = r.meter; b = r.boost; t += 0.033; } return m === 0 && t > 4 && t < 5.5; })());
+ok('nitro: meter never negative, ends after a few seconds', (() => { let m = 100, b = 0, t = 0; while (m > 0 && t < 20) { const r = stepNitro(m, b, true, 0.033); m = r.meter; b = r.boost; t += 0.033; } return m === 0 && t > 3.5 && t < 4.5; })());
 ok('nitro: boost fades right after release', (() => { let r = stepNitro(50, 0, true, 0.033); for (let i = 0; i < 20; i++) r = stepNitro(r.meter, r.boost, false, 0.033); return r.boost === 0; })());
 ok('addNitro caps at max, never below 0', addNitro(90, 50) === NITRO.max && addNitro(5, -50) === 0);
-ok('pickup gives a 6 s boost and a half meter', NITRO.pickupBoost === 6 && NITRO.pickupFill === 50);
+ok('pickup gives a shorter 4.5 s boost and a quarter meter', NITRO.pickupBoost === 4.5 && NITRO.pickupFill === 25);
 
 // --- suspension spring ---
 ok('spring converges to target', (() => { let s = { pos: 0, vel: 0 }; for (let i = 0; i < 120; i++) s = stepSpring(s.pos, s.vel, 0.1, 1 / 60); return near(s.pos, 0.1, 0.002); })());
@@ -105,3 +105,4 @@ ok('apex of a typical launch clears a 1.35 m barricade', (() => { let st = { py:
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
+

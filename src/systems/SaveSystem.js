@@ -1,6 +1,7 @@
 // SaveSystem.js - versioned, safe, migrating save. No THREE, no DOM.
 // createSaveSystem(storage) works with window.localStorage or any {getItem,setItem,removeItem}.
 import { SAVE_KEY, LEGACY_BEST_KEY, SAVE_VERSION } from '../config/ProgressionConfig.js';
+import { REMOVED_VEHICLES } from '../config/vehicles.js';
 
 export function defaultSave() {
   return {
@@ -59,7 +60,9 @@ export function sanitize(raw) {
   if (isObj(s.vehicles)) {
     const owned = Array.isArray(s.vehicles.owned) ? s.vehicles.owned.filter(x => typeof x === 'string') : [];
     if (!owned.includes('sedan')) owned.unshift('sedan');            // the starter car is always owned
-    out.vehicles.owned = [...new Set(owned)];
+    // a car that was removed from the roster is refunded once (it disappears from the saved list on the next save)
+    const kept = owned.filter(id => { if (REMOVED_VEHICLES[id] === undefined) return true; out.wallet += REMOVED_VEHICLES[id]; out.lifetimeCoins = Math.max(out.lifetimeCoins, out.wallet); return false; });
+    out.vehicles.owned = [...new Set(kept)];
     out.vehicles.selected = out.vehicles.owned.includes(s.vehicles.selected) ? s.vehicles.selected : 'sedan';
   }
   if (isObj(s.cosmetics)) {
@@ -177,4 +180,5 @@ export function createSaveSystem(storage) {
     get writeBlocked() { return writeBlocked; }
   };
 }
+
 

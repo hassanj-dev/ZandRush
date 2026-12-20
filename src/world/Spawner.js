@@ -8,6 +8,7 @@ import { pickPowerup } from './powerLogic.js'; /*7*/
 import { createPlanner, endlessDifficulty, endlessCruise } from './endlessLogic.js'; /*11*/
 
 export function createSpawner({ obstacles, traffic, powerups, ramps, levelManager }) {
+  let bossSpawnedFor = 0;
   // Ramp, a barricade to jump, coins after the landing. Returns how far past z the pattern reaches.
   function spawnRamp(z) {
     const x = laneX(Math.floor(rnd(0, 4))), r = ramps.addRamp(x, z + 3);
@@ -58,12 +59,22 @@ export function createSpawner({ obstacles, traffic, powerups, ramps, levelManage
     if (!level) return;
     if (level.endless) { updateEndless(level); return; }
     const L = level.length, ramp = rampFactor(level, clamp(S.pz / L, 0, 1));
+    const boss = level.boss;
     while (S.spawnZ < S.pz + SPAWN_AHEAD && S.spawnZ < L - 50) {
+      if (boss && bossSpawnedFor !== level.id && S.spawnZ >= boss.start - 26) {
+        // the boss owns this stretch: spawn it once, leave a clear window around it, then carry on
+        traffic.addBoss(laneX((level.id + 1) % 4), boss.start, boss);
+        bossSpawnedFor = level.id;
+        S.spawnZ = Math.max(S.spawnZ, boss.start + 30);
+        continue;
+      }
       const extra = spawnPattern(S.spawnZ, ramp);
-      S.spawnZ += spawnGap(ramp, levelManager.onBridge(S.spawnZ), Math.random()) + extra;
+      S.spawnZ += spawnGap(ramp, levelManager.onBridge(S.spawnZ), Math.random(), S.speed) + extra;
     }
   }
 
-  return { spawnPattern, update };
+  function reset() { bossSpawnedFor = 0; planner.reset && planner.reset(); }
+  return { spawnPattern, update, reset };
 }
+
 

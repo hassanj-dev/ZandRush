@@ -124,6 +124,13 @@ const win = (o = {}) => ({ won: true, runCoins: 10, stars: 1, score: 500, time: 
   ok('reset keeps legacy key', st.getItem('desertRacerBest') === '777');
 }
 
+// removed car (Bolide) is refunded once and leaves the saved list
+{ const { saveSys } = setup({ [SAVE_KEY]: JSON.stringify({ v: 2, wallet: 100, lifetimeCoins: 100, vehicles: { owned: ['sedan', 'sports', 'bolide'], selected: 'bolide' } }) });
+  const d = saveSys.data;
+  ok('removed car is refunded and dropped, selection falls back to the starter', d.wallet === 2600 && !d.vehicles.owned.includes('bolide') && d.vehicles.owned.includes('sports') && d.vehicles.selected === 'sedan');
+  saveSys.save(); const again = createSaveSystem(saveSys.storage || fakeStore({ [SAVE_KEY]: JSON.stringify(saveSys.data) }));
+  again.load(); ok('the refund is not paid a second time after saving', again.data.wallet === 2600); }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
+
 

@@ -18,10 +18,11 @@ ok('level id does not collide with campaign ids 1..5', ENDLESS_ID > 5);
 // ---- ramp / cruise ----
 ok('ramp: 0 at start, 1 at rampDistance and beyond, monotonic', endlessRamp(0) === 0 && endlessRamp(ENDLESS.rampDistance) === 1 && endlessRamp(1e9) === 1 && (() => { let p = -1; for (let d = 0; d <= 7000; d += 50) { const r = endlessRamp(d); if (r < p) return false; p = r; } return true; })());
 ok('ramp ignores junk input', endlessRamp(-50) === 0 && endlessRamp(NaN) === 0 && endlessRamp(undefined) === 0);
-ok('cruise rises from 19 to 26 m/s', endlessCruise(0) === 19 && endlessCruise(1e6) === 26 && endlessCruise(3000) > 19 && endlessCruise(3000) < 26);
+ok('cruise rises from 19 to 26 m/s by default and respects vehicle top speed', endlessCruise(0) === 19 && endlessCruise(1e6) === 26 && endlessCruise(3000) > 19 && endlessCruise(3000) < 26 && endlessCruise(1e6, 45) === 45);
 ok('max blocked lanes grows 1 -> 3, never 4', endlessDifficulty(0).maxBlocked === 1 && endlessDifficulty(3000).maxBlocked === 2 && endlessDifficulty(1e6).maxBlocked === 3);
 ok('weights stay positive over the whole ramp', [0, 1000, 3000, 6000, 1e6].every(d => Object.values(endlessDifficulty(d).weights).every(w => w > 0)));
-ok('more traffic + obstacles, fewer coins later', endlessDifficulty(1e6).weights.traffic > endlessDifficulty(0).weights.traffic && endlessDifficulty(1e6).weights.obstacle > endlessDifficulty(0).weights.obstacle && endlessDifficulty(1e6).weights.coins < endlessDifficulty(0).weights.coins);
+ok('traffic + obstacles rise and coins reduce later', endlessDifficulty(1e6).weights.traffic > endlessDifficulty(0).weights.traffic && endlessDifficulty(1e6).weights.obstacle > endlessDifficulty(0).weights.obstacle && endlessDifficulty(1e6).weights.coins < endlessDifficulty(0).weights.coins);
+ok('endless obstacle share stays below one third for a clearer road', [0, 3000, 1e6].every(d => { const w = endlessDifficulty(d).weights, sum = Object.values(w).reduce((a, b) => a + b, 0); return w.obstacle / sum < 0.32; }));
 ok('reward: 2 coins / 100 m, capped, never negative', endlessBonus(99) === 0 && endlessBonus(100) === 2 && endlessBonus(1234) === 24 && endlessBonus(1e9) === ENDLESS.rewardCap && endlessBonus(-5) === 0 && endlessBonus(NaN) === 0);
 
 // ---- reaction gap ----
@@ -117,4 +118,5 @@ ok('view: both records can show', endlessResultView({ endless: { distance: 1, re
 // ---- HUD objective (needs the one-line hudLogic patch from apply11) ----
 ok('hud objective shows distance for endless', (() => { const o = objectiveInfo({ endless: true, length: 172800, targetCoins: 0 }, { pz: 1234.7, coins: 0 }); return o.label === 'Endless Drive' && o.value === '1234 m' && o.coinsDone === false; })());
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+
 

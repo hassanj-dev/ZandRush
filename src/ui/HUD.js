@@ -203,6 +203,15 @@ export function createHUD() {
   function setProgress(pct) { $('progressFill').style.width = pct + '%'; }
 
   // status tags: only touch the DOM when the value changes
+  function updateBoss(value, name = '', visible = true, defeated = false) {
+    const root = $('bossHud'); if (!root) return;
+    root.hidden = !visible; document.body.classList.toggle('boss-active', !!visible);
+    const title = $('bossName'), status = $('bossStatus'), fill = $('bossFill');
+    if (title && name) title.textContent = String(name).toUpperCase();
+    if (status) status.textContent = defeated ? 'DEFEATED' : 'OVERTAKE';
+    if (fill) fill.style.width = Math.max(0, Math.min(100, Number(value) || 0)) + '%';
+    root.classList.toggle('is-defeated', !!defeated);
+  }
   function setWet(on) { if (on !== lastWet) { lastWet = on; $('wetTag').classList.toggle('show', on); } }
   function setDrift(on) { if (on !== lastDrift) { lastDrift = on; $('driftTag').classList.toggle('show', on); } }
   function setNitro(v) {
@@ -282,18 +291,23 @@ export function createHUD() {
     $('toast').classList.remove('show'); $('toast').textContent = '';
     lastScore = -1; lastNitro = -1; lastDrift = null; lastWet = null; lastKmh = -1; lastObj = ''; lastBoost = null;
     updateHearts(); updateCoins(); updateCombo(); clearPowers(); setProgress(0);
+    updateBoss(0, '', false, false);
     setNitro(S.nitro); setDrift(false); setWet(false); updateSpeedo(); updateObjective();
   }
 
   // overlays / buttons
-  const hideMenu = () => $('menu').classList.add('hidden');
+  const hideMenu = () => {
+    const menu = $('menu');
+    // A registered menu is hidden by UIManager; do not leave a stale .hidden class on it.
+    if (menu && !menu.classList.contains('screen')) menu.classList.add('hidden');
+  };
   const hideEnd = () => $('end').classList.add('hidden');
   const showEnd = () => $('end').classList.remove('hidden');
   const setEnd = (title, html) => { $('endTitle').textContent = title; $('endText').innerHTML = html; };
   // "run is live" toggle: touch controls, plus the in-run extras (pause button, speedometer, objective)
   const touchShow = on => {
     $('touch').classList.toggle('show', on); $('actions').classList.toggle('show', on);
-    ['pauseBtn', 'speedo', 'objective'].forEach(id => { const e = $(id); if (e) e.classList.toggle('show', on); });
+    ['pauseBtn', 'cameraBtn', 'speedo', 'objective'].forEach(id => { const e = $(id); if (e) e.classList.toggle('show', on); });
   };
   const setReady = () => { $('playBtn').disabled = false; $('playBtn').textContent = 'PLAY'; };
   const setDirButtons = dir => { $('btnL').classList.toggle('on', dir < 0); $('btnR').classList.toggle('on', dir > 0); };
@@ -303,7 +317,10 @@ export function createHUD() {
   return {
     toast, pop, flashRed, floatPopup, clearFloaters, startSequence, finishSequence, cancelSequence, transitionBanner, setMode, updateTimeTrialTime,
     updateHearts, updateCoins, updateBest, updateTimeTrialBest, updateCombo, hideCombo, clearPowers,
-    setWeatherTag, setProgress, perFrame, buildRoute, reset, setWet, setDrift, setNitro,
+    setWeatherTag, setProgress, perFrame, buildRoute, reset, setWet, setDrift, setNitro, updateBoss,
     hideMenu, hideEnd, showEnd, setEnd, touchShow, setReady, setDirButtons, onPause
   };
 }
+
+
+

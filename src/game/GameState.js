@@ -5,6 +5,7 @@ import { comboMult } from './comboLogic.js'; /*7B*/
 export const S = {
   state: 'menu',            // 'menu' | 'play' | 'over' | 'win'
   loaded: false,
+  paused: false,
   levelId: 1,               // mission that the next start() will play
   px: 0, pz: 0, vx: 0, steerIn: 0, speed: 0, time: 0,
   hearts: MAX_HEARTS, maxHearts: MAX_HEARTS, coins: 0,
@@ -26,4 +27,5 @@ export const S = {
 };
 
 export const mult = () => comboMult(S.combo);
+
 

@@ -14,11 +14,12 @@ function setup({ wallet = 0, done = [], stars = 0, level = 1 } = {}) {
 }
 { const { store } = setup();
   ok('starter owned + selected by default', store.owned().join() === 'sedan' && store.selected() === 'sedan');
+  ok('unlock status is exposed for garage presentation', store.isUnlocked('sedan') === true && store.isUnlocked('sports') === true && store.isUnlocked('unknown') === false);
   ok('cannot select a car you do not own', !store.select('sports').ok && store.selected() === 'sedan');
   ok('cannot select an unknown id', !store.select('nope').ok);
   ok('cannot paint / wheel / trail a non-owned car', !store.setPaint('van', '#ff0000').ok && !store.setWheels('van', 'gold').ok && !store.setTrail('van', 'ice').ok); }
 { const { store, data } = setup({ wallet: 5000 });
-  ok('cannot buy a locked car even with coins', store.buy('sports').reason === 'Locked' && data.wallet === 5000 && !store.isOwned('sports')); }
+  ok('coins alone buy any car (no mission gate): Sports Lite costs 7000', store.buy('sports').ok && data.wallet === 4400 && store.isOwned('sports') && store.buy('sportslite').reason === 'Not enough coins' && data.wallet === 4400); }
 { const { store, data, saves } = setup({ wallet: 100, done: [1] });
   ok('cannot buy without enough coins (wallet untouched)', store.buy('sports').reason === 'Not enough coins' && data.wallet === 100);
   data.wallet = 650; const s0 = saves();
@@ -38,4 +39,6 @@ function setup({ wallet = 0, done = [], stars = 0, level = 1 } = {}) {
   data.cosmetics.paint.sedan = '<script>'; data.cosmetics.wheels.sedan = 42; data.cosmetics.trail.sedan = 'bogus';
   ok('corrupt saved cosmetics read as null (never reach the renderer)', store.paint('sedan') === null && store.wheels('sedan') === null && store.trail('sedan') === null); }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+
+
 

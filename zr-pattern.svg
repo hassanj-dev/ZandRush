@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260" viewBox="0 0 260 260" fill="none" stroke="#F5F3EE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".085">
+  <!-- wheel -->
+  <g transform="translate(40 42)"><circle r="20"/><circle r="6"/><path d="M0-6V-20M0 6V20M-6 0H-20M6 0H20"/></g>
+  <!-- cactus -->
+  <g transform="translate(150 28)"><path d="M0 44V-6a7 7 0 0 1 14 0V44"/><path d="M0 22H-10a6 6 0 0 1-6-6V6"/><path d="M14 30H24a6 6 0 0 0 6-6V10"/></g>
+  <!-- coin -->
+  <g transform="translate(222 52)"><circle r="17"/><path d="M-6 -6h8a4 4 0 0 1 0 8h-6a4 4 0 0 0 0 8h8"/><path d="M1-10V-6M1 10V14"/></g>
+  <!-- bolt (nitro) -->
+  <g transform="translate(92 118)"><path d="M14-22L-8 4H4L0 24L22-4H10Z"/></g>
+  <!-- road sign diamond -->
+  <g transform="translate(188 128)"><path d="M0-24L24 0L0 24L-24 0Z"/><path d="M-8 6L0-8L8 6"/></g>
+  <!-- fuel can -->
+  <g transform="translate(30 150)"><rect x="-14" y="-14" width="28" height="34" rx="5"/><path d="M-6-14V-22H8L14-14"/><path d="M-6 0H6"/></g>
+  <!-- sun -->
+  <g transform="translate(78 218)"><circle r="12"/><path d="M0-22V-17M0 17V22M-22 0H-17M17 0H22M-15-15l3 3M12 12l3 3M15-15l-3 3M-12 12l-3 3"/></g>
+  <!-- wrench -->
+  <g transform="translate(160 214)"><path d="M18-18a10 10 0 0 0-13 13L-18 18a4 4 0 0 0 0 0l0 0 4 4 0 0 0 0 23-23a10 10 0 0 0 13-13l-7 7-5-5z" transform="scale(.9)"/></g>
+  <!-- small dots -->
+  <circle cx="120" cy="50" r="3"/><circle cx="238" cy="200" r="3"/><circle cx="14" cy="238" r="3"/><circle cx="130" cy="170" r="3"/>
+</svg>

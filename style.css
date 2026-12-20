@@ -3,13 +3,13 @@
 
 /* ---------- 1. tokens ---------- */
 :root {
-  --bg: #0B1423;  --surface: #17263A;  --surface-2: #20334C;
-  --primary: #FF873E;  --primary-hover: #FF9A5F;  --primary-press: #E8722B;
-  --success: #38D6B3;  --warning: #FFC857;  --danger: #F06464;
-  --text: #F4F7FC;  --text-2: #93A4BA;
-  --on-accent: #0B1423;                       /* dark text on filled accent buttons (white on orange fails contrast) */
-  --line: rgba(147, 164, 186, .22);  --scrim: rgba(11, 20, 35, .78);
-  --success-bg: rgba(56, 214, 179, .15);  --warning-bg: rgba(255, 200, 87, .15);  --danger-bg: rgba(240, 100, 100, .15);  --primary-bg: rgba(255, 135, 62, .15);
+  --bg: #101827;  --surface: #192638;  --surface-2: #253449;
+  --primary: #F28C28;  --primary-hover: #F6A34E;  --primary-press: #D9771F;
+  --success: #20B8A5;  --warning: #F6C66A;  --danger: #F06464;
+  --text: #F5F3EE;  --text-2: #A6B2C0;
+  --on-accent: #101827;                       /* dark text on filled accent buttons (white on orange fails contrast) */
+  --line: rgba(147, 164, 186, .22);  --scrim: rgba(16, 24, 39, .78);
+  --success-bg: rgba(32, 184, 165, .15);  --warning-bg: rgba(255, 200, 87, .15);  --danger-bg: rgba(240, 100, 100, .15);  --primary-bg: rgba(242, 140, 40, .15);
 
   --font-display: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -69,7 +69,7 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
 .btn--secondary { --btn-bg: var(--surface-2); --btn-bg-h: #2a4262; --btn-fg: var(--text); --btn-edge: #0f1b2c; }
 .btn--ghost { --btn-bg: transparent; --btn-bg-h: var(--surface-2); --btn-fg: var(--text); box-shadow: inset 0 0 0 2px var(--line); }
 .btn--ghost:active { box-shadow: inset 0 0 0 2px var(--line); }
-.btn--success { --btn-bg: var(--success); --btn-bg-h: #5fe3c6; --btn-edge: #23a88b; }
+.btn--success { --btn-bg: var(--success); --btn-bg-h: #49CCBA; --btn-edge: #178B7D; }
 .btn--warning { --btn-bg: var(--warning); --btn-bg-h: #ffd57f; --btn-edge: #d9a52f; }
 .btn--danger { --btn-bg: var(--danger); --btn-bg-h: #f58383; --btn-edge: #c84848; }
 .row .btn { margin-top: 0; }
@@ -100,8 +100,8 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
   font: 600 var(--fs-xs)/1.4 var(--font-body); letter-spacing: .04em; text-transform: uppercase;
   color: var(--text); background: var(--surface-2); border: 1px solid var(--line);
 }
-.pill--primary { color: var(--primary); background: var(--primary-bg); border-color: rgba(255, 135, 62, .4); }
-.pill--success { color: var(--success); background: var(--success-bg); border-color: rgba(56, 214, 179, .4); }
+.pill--primary { color: var(--primary); background: var(--primary-bg); border-color: rgba(242, 140, 40, .4); }
+.pill--success { color: var(--success); background: var(--success-bg); border-color: rgba(32, 184, 165, .4); }
 .pill--warning { color: var(--warning); background: var(--warning-bg); border-color: rgba(255, 200, 87, .4); }
 .pill--danger { color: var(--danger); background: var(--danger-bg); border-color: rgba(240, 100, 100, .4); }
 .pill--solid { color: var(--on-accent); background: var(--primary); border-color: transparent; }
@@ -143,13 +143,13 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
 }
 #left { display: flex; flex-direction: column; gap: 6px; min-width: 96px; }
 #coins, #score, #hearts {
-  background: rgba(23, 38, 58, .88); border: 1px solid var(--line); border-radius: var(--r-md); padding: 3px 12px; white-space: nowrap; box-shadow: var(--shadow-1);
+  background: rgba(25, 38, 56, .88); border: 1px solid var(--line); border-radius: var(--r-md); padding: 3px 12px; white-space: nowrap; box-shadow: var(--shadow-1);
 }
 #coins { font-size: clamp(20px, 4.6vw, 28px); }
 #coins .ico { margin-right: 6px; }
 #score { font-size: clamp(14px, 3.6vw, 18px); color: var(--text-2); }
 #progress { flex: 1; max-width: 420px; margin: 8px auto 0; height: 14px; position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-pill); box-shadow: var(--shadow-1); }
-#progressFill { height: 100%; width: 0; background: rgba(244, 247, 252, .38); border-radius: var(--r-pill) 0 0 var(--r-pill); position: relative; }
+#progressFill { height: 100%; width: 0; background: rgba(245, 243, 238, .38); border-radius: var(--r-pill) 0 0 var(--r-pill); position: relative; }
 #progressFill::after { content: ""; position: absolute; right: -8px; top: -4px; width: 16px; height: 20px; border-radius: 50%; background: var(--primary); border: 3px solid var(--text); box-shadow: var(--shadow-1); }
 #progress .flag { position: absolute; right: -12px; top: -17px; font-size: 22px; }
 #hearts { margin-left: auto; font-size: clamp(18px, 4.2vw, 26px); }
@@ -158,12 +158,12 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
 
 #weatherTag {
   position: fixed; pointer-events: none; text-align: center; z-index: var(--z-hud); right: calc(var(--sar) + 12px); top: calc(var(--sat) + 62px);
-  font: 600 clamp(12px, 3.2vw, 15px)/1.5 var(--font-display); padding: 1px 12px; background: rgba(23, 38, 58, .85); border: 1px solid var(--line); border-radius: var(--r-pill);
+  font: 600 clamp(12px, 3.2vw, 15px)/1.5 var(--font-display); padding: 1px 12px; background: rgba(25, 38, 56, .85); border: 1px solid var(--line); border-radius: var(--r-pill);
 }
 #weatherTag:empty { display: none; }
 #toast {
   position: fixed; left: 0; right: 0; top: 32%; text-align: center; pointer-events: none; z-index: var(--z-hud);
-  font: 700 clamp(40px, 11vw, 80px)/1 var(--font-display); letter-spacing: 2px; text-shadow: 0 4px 0 rgba(0, 0, 0, .35), 0 0 24px rgba(255, 135, 62, .55);
+  font: 700 clamp(40px, 11vw, 80px)/1 var(--font-display); letter-spacing: 2px; text-shadow: 0 4px 0 rgba(0, 0, 0, .35), 0 0 24px rgba(242, 140, 40, .55);
   opacity: 0; transform: scale(.6); transition: opacity var(--dur), transform var(--dur-slow) var(--ease);
 }
 #toast.show { opacity: 1; transform: scale(1); }
@@ -174,7 +174,7 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
 #comboBar { width: 140px; height: 8px; margin: 4px auto 0; background: rgba(0, 0, 0, .45); border: 1px solid var(--line); border-radius: var(--r-pill); overflow: hidden; }
 #comboFill { height: 100%; width: 100%; background: var(--warning); }
 #powers { position: fixed; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; pointer-events: none; z-index: var(--z-hud); bottom: calc(var(--sab) + 22px); }
-#powers span { background: rgba(23, 38, 58, .92); border: 2px solid var(--line); border-radius: var(--r-pill); padding: 3px 14px; font: 600 15px/1.5 var(--font-display); text-shadow: none; }
+#powers span { background: rgba(25, 38, 56, .92); border: 2px solid var(--line); border-radius: var(--r-pill); padding: 3px 14px; font: 600 15px/1.5 var(--font-display); text-shadow: none; }
 #pop { position: fixed; left: 0; right: 0; top: 46%; text-align: center; pointer-events: none; opacity: 0; z-index: var(--z-hud); font: 700 clamp(22px, 6vw, 36px)/1.1 var(--font-display); color: var(--warning); text-shadow: 0 3px 0 rgba(0, 0, 0, .4); }
 #pop.go { animation: popUp 1s ease-out; }
 @keyframes popUp {
@@ -185,8 +185,9 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
 /* touch steering buttons + action buttons */
 #touch { display: none; position: fixed; left: 0; right: 0; bottom: calc(var(--sab) + 70px); padding: 0 calc(var(--sar) + 18px) 0 calc(var(--sal) + 18px); justify-content: space-between; pointer-events: none; z-index: var(--z-hud); }
 #touch.enabled.show { display: flex; }
-#touch div { width: 66px; height: 66px; border-radius: var(--r-lg); display: grid; place-items: center; font-size: 26px; color: var(--text); background: rgba(32, 51, 76, .72); border: 2px solid rgba(244, 247, 252, .5); }
-#touch div.on { background: var(--primary); color: var(--on-accent); transform: translateY(2px); }
+#touch .steer-control { appearance: none; width: 66px; height: 66px; padding: 0; border-radius: var(--r-lg); display: grid; place-items: center; font: 700 26px/1 var(--font-display); color: var(--text); background: rgba(37, 52, 73, .78); border: 2px solid rgba(245, 243, 238, .5); cursor: pointer; }
+#touch .steer-control:focus-visible { outline: 3px solid var(--warning); outline-offset: 3px; }
+#touch .steer-control.on { background: var(--primary); color: var(--on-accent); transform: translateY(2px); }
 #nitroBar { position: fixed; left: calc(var(--sal) + 12px); bottom: calc(var(--sab) + 22px); display: flex; align-items: center; gap: 8px; pointer-events: none; z-index: var(--z-hud); font: 600 13px/1 var(--font-display); letter-spacing: .08em; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
 #nitroBar .track { width: clamp(110px, 26vw, 200px); height: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-pill); overflow: hidden; box-shadow: var(--shadow-1); }
 #nitroFill { height: 100%; width: 0; background: linear-gradient(90deg, var(--primary), var(--warning)); transition: width .08s linear; }
@@ -195,12 +196,12 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
 #statusTags span { display: none; font: 700 clamp(12px, 3vw, 14px)/1.5 var(--font-display); letter-spacing: .06em; padding: 1px 12px; border-radius: var(--r-pill); border: 1px solid var(--line); }
 #statusTags span.show { display: inline-block; }
 #wetTag { background: rgba(56, 160, 214, .85); animation: wetPulse 1s infinite alternate; }
-#driftTag { background: rgba(255, 135, 62, .92); color: var(--on-accent); }
+#driftTag { background: rgba(242, 140, 40, .92); color: var(--on-accent); }
 @keyframes wetPulse { from { opacity: .7; } to { opacity: 1; } }
 #actions { display: none; position: fixed; left: 0; right: 0; justify-content: space-between; align-items: flex-end; pointer-events: none; z-index: var(--z-hud); bottom: calc(var(--sab) + 150px); padding: 0 calc(var(--sar) + 18px) 0 calc(var(--sal) + 18px); }
 #actions.enabled.show { display: flex; }
 #actions .col { display: flex; flex-direction: column; gap: 10px; }
-#actions .act { pointer-events: auto; touch-action: none; font: 700 12px/1 var(--font-display); letter-spacing: .06em; color: var(--text); width: 66px; height: 54px; border-radius: var(--r-md); background: rgba(32, 51, 76, .78); border: 2px solid rgba(244, 247, 252, .5); }
+#actions .act { pointer-events: auto; touch-action: none; font: 700 12px/1 var(--font-display); letter-spacing: .06em; color: var(--text); width: 66px; height: 54px; border-radius: var(--r-md); background: rgba(37, 52, 73, .78); border: 2px solid rgba(245, 243, 238, .5); }
 #actions .act.on { background: var(--primary); color: var(--on-accent); transform: translateY(2px); }
 
 /* menu / end overlays (old-style screens, until Phase 9) */
@@ -233,7 +234,7 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
 
 #pauseBtn {
   display: none; pointer-events: auto; touch-action: manipulation; place-items: center; width: 2.5rem; height: 2.5rem; margin: 4px 0 0 8px; padding: 0; flex: none;
-  color: var(--text); background: rgba(23, 38, 58, .88); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-1); cursor: pointer;
+  color: var(--text); background: rgba(25, 38, 56, .88); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-1); cursor: pointer;
   font: 700 .8rem/1 var(--font-display); text-shadow: none;
 }
 #pauseBtn.show { display: grid; }
@@ -244,7 +245,7 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
   position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--sat) + 36px); width: max-content; max-width: calc(100vw - 2rem);
   display: none; align-items: baseline; gap: var(--s-2); pointer-events: none; z-index: var(--z-hud);
   padding: 1px 12px; font: 600 .75rem/1.5 var(--font-display); letter-spacing: .03em; text-transform: uppercase;
-  background: rgba(23, 38, 58, .85); border: 1px solid var(--line); border-radius: var(--r-pill); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: rgba(25, 38, 56, .85); border: 1px solid var(--line); border-radius: var(--r-pill); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 #objective.show { display: flex; }
 #objective b { color: var(--warning); font-variant-numeric: tabular-nums; }
@@ -254,7 +255,7 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
 
 #speedo {
   position: fixed; right: calc(var(--sar) + 12px); bottom: calc(var(--sab) + 22px); display: none; align-items: baseline; gap: .25rem; pointer-events: none; z-index: var(--z-hud);
-  padding: 2px 12px; font-family: var(--font-display); background: rgba(23, 38, 58, .88); border: 1px solid var(--line); border-radius: var(--r-pill); box-shadow: var(--shadow-1);
+  padding: 2px 12px; font-family: var(--font-display); background: rgba(25, 38, 56, .88); border: 1px solid var(--line); border-radius: var(--r-pill); box-shadow: var(--shadow-1);
 }
 #speedo.show { display: flex; }
 #speedVal { min-width: 3ch; text-align: right; font-size: 1.5rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -264,7 +265,7 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
 #powers { flex-wrap: wrap; padding: 0 calc(var(--sar) + 12px) 0 calc(var(--sal) + 12px); }
 #powers .chip {
   display: inline-flex; align-items: center; gap: .375rem; padding: 3px 14px; font: 600 .9375rem/1.5 var(--font-display); text-shadow: none;
-  background: rgba(23, 38, 58, .92); border: 2px solid var(--c, var(--line)); border-radius: var(--r-pill);
+  background: rgba(25, 38, 56, .92); border: 2px solid var(--c, var(--line)); border-radius: var(--r-pill);
 }
 #powers .chip b { font-weight: inherit; }
 #powers .chip .ic { width: 1.1rem; height: 1.1rem; color: var(--c, var(--text)); }
@@ -298,7 +299,7 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
 @media (max-width: 420px) { .mode-option { font-size: 11px; padding: 7px 4px; } }
 
 /* Phase 11.4: race clock stays hidden outside Time Trial. */
-#timeTrialTimer { display: none; position: fixed; top: calc(var(--sat) + 12px); left: 50%; transform: translateX(-50%); z-index: var(--z-hud); min-width: 126px; padding: 7px 16px 8px; border: 1px solid rgba(255, 200, 87, .7); border-radius: var(--r-lg); background: rgba(11, 20, 35, .88); box-shadow: var(--shadow-1); text-align: center; color: var(--text); font-variant-numeric: tabular-nums; pointer-events: none; }
+#timeTrialTimer { display: none; position: fixed; top: calc(var(--sat) + 12px); left: 50%; transform: translateX(-50%); z-index: var(--z-hud); min-width: 126px; padding: 7px 16px 8px; border: 1px solid rgba(255, 200, 87, .7); border-radius: var(--r-lg); background: rgba(16, 24, 39, .88); box-shadow: var(--shadow-1); text-align: center; color: var(--text); font-variant-numeric: tabular-nums; pointer-events: none; }
 #timeTrialTimer.show { display: flex; flex-direction: column; gap: 1px; }
 #timeTrialTimer .tt-label { color: var(--warning); font: 700 10px/1.2 var(--font-display); letter-spacing: .13em; }
 #timeTrialTime { font: 700 clamp(22px, 5vw, 30px)/1.15 var(--font-display); }
@@ -317,8 +318,8 @@ html[data-drive-mode="timeTrial"] #progress { border-color: var(--warning); }
 .mission-sequence.is-on { opacity: 1; visibility: visible; }
 .mission-sequence__card {
   width: min(32rem, 100%); display: flex; flex-direction: column; align-items: center; gap: .45rem;
-  padding: clamp(1.4rem, 5vw, 2.4rem); border: 1px solid rgba(244, 247, 252, .22); border-radius: var(--r-xl);
-  background: rgba(11, 20, 35, .94); box-shadow: var(--shadow-2); text-align: center;
+  padding: clamp(1.4rem, 5vw, 2.4rem); border: 1px solid rgba(245, 243, 238, .22); border-radius: var(--r-xl);
+  background: rgba(16, 24, 39, .94); box-shadow: var(--shadow-2); text-align: center;
 }
 .mission-sequence.is-on .mission-sequence__card { animation: missionSequenceIn 220ms cubic-bezier(.2,.8,.2,1) both; }
 .mission-sequence__kicker, .biome-banner__kicker { color: var(--primary); font: 700 var(--fs-xs)/1.2 var(--font-body); letter-spacing: .14em; text-transform: uppercase; }
@@ -330,8 +331,8 @@ html[data-drive-mode="timeTrial"] #progress { border-color: var(--warning); }
 .biome-banner {
   position: fixed; z-index: calc(var(--z-hud) + 3); top: calc(var(--sat) + 5.2rem); left: 50%;
   width: min(30rem, calc(100vw - 2rem)); display: flex; flex-direction: column; align-items: center; gap: .2rem;
-  padding: .8rem 1.1rem; border: 1px solid rgba(244, 247, 252, .2); border-radius: var(--r-lg);
-  background: rgba(11, 20, 35, .93); box-shadow: var(--shadow-2); text-align: center;
+  padding: .8rem 1.1rem; border: 1px solid rgba(245, 243, 238, .2); border-radius: var(--r-lg);
+  background: rgba(16, 24, 39, .93); box-shadow: var(--shadow-2); text-align: center;
   opacity: 0; transform: translate(-50%, -10px); pointer-events: none;
   transition: opacity 180ms ease, transform 180ms ease;
 }
@@ -359,3 +360,46 @@ html[data-reduce-motion="true"] .mission-sequence, html[data-reduce-motion="true
 
 /* Menu tagline */
 .overlay .card .tagline { color: var(--text-2); font: 600 var(--fs-sm)/1.3 var(--font-body); letter-spacing: .14em; text-transform: uppercase; margin: 0 0 var(--s-4); }
+
+
+
+/* Phase 5/6 gameplay HUD: compact, low-distraction layout. */
+#hud { gap: 8px; padding-top: calc(var(--sat) + 8px); }
+#left { min-width: 0; gap: 4px; }
+#coins { font-size: clamp(17px, 3.8vw, 22px); padding: 3px 9px; border-color: rgba(255,255,255,.18); background: rgba(11,20,35,.78); }
+/* Score stays visible with the coin counter; both are useful run telemetry. */
+#progress { max-width: 340px; height: 10px; margin-top: 9px; opacity: .9; }
+#progress .flag { display: none; }
+#hearts { padding: 4px 8px; background: rgba(11,20,35,.72); border-color: rgba(255,255,255,.18); font-size: clamp(15px, 3.2vw, 20px); }
+/* Weather and wet-road labels are shown only when their HUD state is active. */
+#objective { max-width: min(45vw, 260px); padding: 5px 10px; border-radius: var(--r-md); background: rgba(11,20,35,.72); border: 1px solid rgba(255,255,255,.16); font-size: 11px; }
+#powers { gap: 5px; bottom: calc(var(--sab) + 16px); }
+#powers span { padding: 2px 8px; font-size: 11px; border-width: 1px; }
+#nitroBar { gap: 6px; font-size: 10px; letter-spacing: .05em; }
+#nitroBar .track { width: clamp(88px, 20vw, 145px); height: 9px; }
+#pop { font-size: clamp(17px, 4vw, 24px); text-shadow: 0 2px 4px rgba(0,0,0,.55); }
+#bossHud { position: fixed; top: calc(var(--sat) + 48px); left: 50%; transform: translateX(-50%); z-index: var(--z-hud); width: min(300px, 56vw); padding: 7px 10px 8px; border: 1px solid rgba(255,135,62,.62); border-radius: var(--r-md); background: rgba(11,20,35,.82); box-shadow: var(--shadow-1); pointer-events: none; }
+#bossHud[hidden] { display: none; }
+.bossHud__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text); font: 700 10px/1.2 var(--font-display); letter-spacing: .08em; }
+#bossStatus { color: var(--warning); font-size: 9px; }
+.bossHud__track { height: 6px; margin-top: 6px; overflow: hidden; border-radius: var(--r-pill); background: rgba(255,255,255,.16); }
+#bossFill { width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--warning), #e34c4c); transition: width .15s linear; }
+.cmp__node.is-boss .cmp__dot { border-color: #d65b43; color: #fff; background: rgba(214,91,67,.22); font-weight: 800; }
+@media (max-width: 600px) {
+  #hud { gap: 5px; padding-left: calc(var(--sal) + 7px); padding-right: calc(var(--sar) + 7px); }
+  #objective { max-width: 42vw; font-size: 10px; }
+  #progress { margin-top: 8px; }
+  #bossHud { top: calc(var(--sat) + 43px); width: min(250px, 58vw); }
+}
+@media (prefers-reduced-motion: reduce) { #bossFill { transition: none; } }
+
+/* Phase 5/6 fix: top HUD must never stack on itself (coins + hearts + 3 tool buttons + progress + objective + boss bar). */
+body.boss-active #objective { display: none !important; }              /* the boss bar replaces the objective pill while a boss is on the road */
+@media (max-width: 600px) {
+  #hud { flex-wrap: wrap; row-gap: 5px; }
+  #progress { order: 9; flex: 1 0 100%; max-width: none; height: 6px; margin: 0; }   /* progress becomes a thin line under the top row instead of being squeezed behind the hearts */
+  #objective { top: calc(var(--sat) + 76px); }
+  #bossHud { top: calc(var(--sat) + 76px); }
+  #combo { top: calc(var(--sat) + 96px); }
+  body.boss-active #combo { top: calc(var(--sat) + 126px); }
+}

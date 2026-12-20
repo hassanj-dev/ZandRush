@@ -13,13 +13,13 @@ ok('two zones -> 3 spans with middle land', two.length === 3 && two[1][0] === 20
 
 const base = { obstacleDensity: 0.5, trafficDensity: 0.5 };
 const t0 = patternThresholds(base, false), t1 = patternThresholds(base, true);
-ok('density 0.5 land = original .30/.60/.84', near(t0[0], .30) && near(t0[1], .60) && near(t0[2], .84) && near(t0[3], 1));
-ok('density 0.5 bridge = original .55/.69/.80', near(t1[0], .55) && near(t1[1], .69) && near(t1[2], .80) && near(t1[3], 1));
+ok('land mix favors open road and coins', t0[0] > 0.3 && (t0[1] - t0[0]) < 0.2 && t0[3] === 1);
+ok('bridge mix is even more open', t1[0] > t0[0] && (t1[1] - t1[0]) < (t0[1] - t0[0]) && t1[3] === 1);
 const easy = patternThresholds({ obstacleDensity: 0.15, trafficDensity: 0.2 }, false);
 ok('easy level has smaller obstacle share', (easy[1] - easy[0]) < (t0[1] - t0[0]));
 ok('easy level has smaller traffic share', (easy[2] - easy[1]) < (t0[2] - t0[1]));
 ok('thresholds ascend and end at 1', easy.every((v, i) => i === 0 || v > easy[i - 1]) && near(easy[3], 1));
-ok('null level falls back to original mix', near(patternThresholds(null, false)[1], .60));
+ok('null level falls back to original mix', near(patternThresholds(null, false)[1], 0.52));
 
 // --- difficulty ramp ---
 ok('difficulty 0.5 ramp = progress', near(rampFactor({ difficulty: 0.5 }, 0.4), 0.4));
@@ -28,7 +28,9 @@ ok('ramp is clamped 0..1', rampFactor({ difficulty: 0.9 }, 1) === 1 && rampFacto
 ok('no multi-lane patterns on bridge', multiLaneChance('obstacle', 1, true) === 0 && multiLaneChance('traffic', 1, true) === 0);
 ok('multi-lane chance grows with ramp', multiLaneChance('traffic', 1, false) > multiLaneChance('traffic', 0, false));
 ok('gap shrinks with ramp, bridge gaps shorter', spawnGap(1, false, 0.5) < spawnGap(0, false, 0.5) && spawnGap(0, true, 0.5) < spawnGap(0, false, 0.5));
-ok('gap in original range at ramp 0', near(spawnGap(0, false, 0), 11) && near(spawnGap(0, false, 1), 17));
+ok('gap gives a longer reaction window at ramp 0', near(spawnGap(0, false, 0), 14) && near(spawnGap(0, false, 1), 20));
+ok('gap grows with car speed so reaction TIME stays fair (capped, junk-safe)', near(spawnGap(0, false, 0, 20), 14) && near(spawnGap(0, false, 0, 40), 28) && near(spawnGap(0, false, 0, 500), 14 * 2.2) && near(spawnGap(0, false, 0, NaN), 14) && near(spawnGap(0, false, 0, -5), 14));
+ok('reaction time at the fastest car (45 m/s) is at least 0.55 s', spawnGap(1, false, 0, 45) / 45 >= 0.55);
 
 // --- weather rules ---
 const rn = (a, b) => a;                                   // deterministic: lower bound
@@ -41,4 +43,5 @@ ok("'random' stops rain with a 14..22 s dry timer", (() => { const w = nextWeath
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
+
 

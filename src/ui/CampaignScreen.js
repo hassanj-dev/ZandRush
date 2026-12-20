@@ -20,9 +20,9 @@ export function createCampaignScreen({ ui, data, onPlay, onBack, id = 'campaign'
   let sel = null, nodes = [];
 
   const nodeHtml = n => {
-    const face = n.state === 'locked' ? icon('lock') : n.state === 'complete' ? icon('check') : String(n.number);
-    return `<li class="cmp__node is-${n.state}${n.current ? ' is-current' : ''}${String(n.id) === sel ? ' is-selected' : ''}">` +
-      `<button type="button" class="cmp__dot" data-node="${esc(n.id)}"${n.current ? ' data-autofocus' : ''} aria-current="${String(n.id) === sel}" aria-label="Mission ${n.number}, ${esc(n.name)}, ${STATE_TEXT[n.state]}, ${n.stars} of 3 stars">${face}</button>` +
+    const face = n.state === 'locked' ? icon('lock') : n.state === 'complete' ? icon('check') : n.boss ? 'B' : String(n.number);
+    return `<li class="cmp__node is-${n.state}${n.boss ? ' is-boss' : ''}${n.current ? ' is-current' : ''}${String(n.id) === sel ? ' is-selected' : ''}">` +
+      `<button type="button" class="cmp__dot" data-node="${esc(n.id)}"${n.current ? ' data-autofocus' : ''} aria-current="${String(n.id) === sel}" aria-label="${n.boss ? 'Boss level' : 'Mission'} ${n.number}, ${esc(n.name)}, ${STATE_TEXT[n.state]}, ${n.stars} of 3 stars">${face}</button>` +
       `<span class="cmp__name">${esc(n.name)}</span>${starsHtml(n.flags, 'stars--sm')}</li>`;
   };
 
@@ -32,7 +32,7 @@ export function createCampaignScreen({ ui, data, onPlay, onBack, id = 'campaign'
       : n.state === 'complete' ? `<span class="pill pill--success">${icon('check')} Completed</span>` : `<span class="pill pill--primary">Available</span>`;
     const facts = [['Distance', n.length + ' m'], ['Weather', n.weather], ['Hearts', n.maxHealth]].filter(f => f[1] !== '' && f[1] !== undefined && f[1] !== null);
     return `<p class="card__meta">Mission ${n.number}</p><h3 class="card__title">${esc(n.name)}</h3>` +
-      `<div class="cmp__tags">${statePill}<span class="pill pill--warning">${icon('flame')} ${esc(n.difficulty.label)}</span></div>` +
+      `<div class="cmp__tags">${statePill}<span class="pill pill--warning">${icon('flame')} ${esc(n.difficulty.label)}</span>${n.boss ? `<span class="pill pill--danger">BOSS: ${esc(n.bossName)}</span>` : ''}</div>` +
       `<div class="cmp__stars">${starsHtml(n.flags)}</div>` +
       `<dl class="cmp__facts">${facts.map(f => `<div><dt>${f[0]}</dt><dd>${esc(f[1])}</dd></div>`).join('')}</dl>` +
       (n.reward > 0 ? `<div class="cmp__reward">${icon('coin')}<b>${n.reward}</b> coins reward</div>` : '') +
@@ -70,3 +70,4 @@ export function createCampaignScreen({ ui, data, onPlay, onBack, id = 'campaign'
     select(levelId) { sel = String(levelId); render(); }
   };
 }
+
